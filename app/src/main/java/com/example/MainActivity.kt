@@ -1,0 +1,686 @@
+package com.example
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.preferences.UserPreferences
+import com.example.data.repository.MinikRepository
+import com.example.domain.BabyProfile
+import com.example.domain.PhysioQuestionStatus
+import com.example.domain.SleepType
+import com.example.firebase.signOut
+import com.example.firebase.unwrapActivity
+import com.example.notifications.ReminderScheduler
+import com.example.ui.screens.*
+import com.example.ui.theme.MinikAdimlarTheme
+import com.example.ui.viewmodel.MainViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+private enum class PrimaryTab(
+    val labelTr: String,
+    val icon: ImageVector,
+    val testTagName: String
+) {
+    HOME("Ana Sayfa", Icons.Rounded.Home, "nav_home"),
+    GAMES("Oyunlar", Icons.Rounded.Toys, "nav_games"),
+    CARE("Bakım", Icons.Rounded.ChildFriendly, "nav_care"),
+    DEV("Gelişim", Icons.AutoMirrored.Rounded.ShowChart, "nav_dev"),
+    HEALTH("Aşı Takibi", Icons.Rounded.Vaccines, "nav_health")
+}
+
+private enum class SecondaryRoute {
+    NONE,
+    FIRST_MOVES,
+    MEMORIES,
+    REPORTS,
+    SETTINGS,
+    PHYSIO_ASK,
+    PREMIUM
+}
+
+class MainActivity : ComponentActivity() {
+    private val pendingNavRoute = MutableStateFlow<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ReminderScheduler.ensureChannel(this)
+        pendingNavRoute.value = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
+        enableEdgeToEdge()
+
+        setContent {
+            val context = LocalContext.current.applicationContext
+            val prefs = remember { UserPreferences(context) }
+            val followSystemTheme by prefs.followSystemTheme.collectAsStateWithLifecycle(initialValue = true)
+            val darkModeEnabled by prefs.darkModeEnabled.collectAsStateWithLifecycle(initialValue = false)
+            val useDarkTheme = if (followSystemTheme) isSystemInDarkTheme() else darkModeEnabled
+            val requestedRoute by pendingNavRoute.collectAsStateWithLifecycle()
+
+            MinikAdimlarTheme(darkTheme = useDarkTheme) {
+
+                var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+                DisposableEffect(Unit) {
+                    val listener = FirebaseAuth.AuthStateListener { auth ->
+                        currentUser = auth.currentUser
+                    }
+                    Firebase.auth.addAuthStateListener(listener)
+                    currentUser = Firebase.auth.currentUser
+                    onDispose {
+                        Firebase.auth.removeAuthStateListener(listener)
+                    }
+                }
+                var activeTab by remember { mutableStateOf(PrimaryTab.HOME) }
+                var secondaryRoute by remember { mutableStateOf(SecondaryRoute.NONE) }
+
+                LaunchedEffect(currentUser?.uid) {
+                    activeTab = PrimaryTab.HOME
+                    secondaryRoute = SecondaryRoute.NONE
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    val user = currentUser
+                    if (user == null) {
+                        AuthScreen(
+                            onAuthSuccess = {
+                                currentUser = Firebase.auth.currentUser
+                            }
+                        )
+                    } else {
+                        key(user.uid) {
+                            val repository = remember { MinikRepository(context) }
+                            val vm: MainViewModel = viewModel(
+                                key = user.uid,
+                                factory = viewModelFactory {
+                                    initializer {
+                                        MainViewModel(
+                                            appContext = context,
+                                            repository = repository,
+                                            prefs = prefs,
+                                            currentUserId = user.uid,
+                                            initialDisplayName = user.displayName.orEmpty().ifBlank { "Ebeveyn" },
+                                            initialEmail = user.email.orEmpty(),
+                                            initialPhotoUrl = user.photoUrl?.toString()
+                                        )
+                                    }
+                                }
+                            )
+                            MinikAdimlarAppScaffold(
+                                viewModel = vm,
+                                prefs = prefs,
+                                userEmail = user.email.orEmpty(),
+                                followSystemTheme = followSystemTheme,
+                                darkModeEnabled = darkModeEnabled,
+                                isDarkTheme = useDarkTheme,
+                                activeTab = activeTab,
+                                onSelectPrimaryTab = { activeTab = it },
+                                secondaryRoute = secondaryRoute,
+                                onSelectSecondaryRoute = { secondaryRoute = it },
+                                requestedRoute = requestedRoute,
+                                onConsumeRequestedRoute = { pendingNavRoute.value = null }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)?.let { route ->
+            pendingNavRoute.value = route
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MinikAdimlarAppScaffold(
+    viewModel: MainViewModel,
+    prefs: UserPreferences,
+    userEmail: String,
+    followSystemTheme: Boolean,
+    darkModeEnabled: Boolean,
+    isDarkTheme: Boolean,
+    activeTab: PrimaryTab,
+    onSelectPrimaryTab: (PrimaryTab) -> Unit,
+    secondaryRoute: SecondaryRoute,
+    onSelectSecondaryRoute: (SecondaryRoute) -> Unit,
+    requestedRoute: String?,
+    onConsumeRequestedRoute: () -> Unit
+) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.unwrapActivity() }
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember { CredentialManager.create(context) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var careTabIndex by remember { mutableIntStateOf(0) }
+    var devTabIndex by remember { mutableIntStateOf(0) }
+
+    var showAddBabyDialog by remember { mutableStateOf(false) }
+    var editingBaby by remember { mutableStateOf<BabyProfile?>(null) }
+    var showJoinFamilyDialog by remember { mutableStateOf(false) }
+    var adminNotifPrompted by rememberSaveable(viewModel.currentUserId) { mutableStateOf(false) }
+
+    val adminNotifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    LaunchedEffect(viewModel.isPhysioAdmin) {
+        if (viewModel.isPhysioAdmin &&
+            !adminNotifPrompted &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            adminNotifPrompted = true
+            adminNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(requestedRoute) {
+        if (requestedRoute == ReminderScheduler.ROUTE_PHYSIO_ASK) {
+            onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK)
+            onConsumeRequestedRoute()
+        }
+    }
+
+    val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+    val babies by viewModel.babies.collectAsStateWithLifecycle()
+    val selectedBaby by viewModel.selectedBaby.collectAsStateWithLifecycle()
+    val feedings by viewModel.feedings.collectAsStateWithLifecycle()
+    val sleeps by viewModel.sleeps.collectAsStateWithLifecycle()
+    val diapers by viewModel.diapers.collectAsStateWithLifecycle()
+    val growths by viewModel.growths.collectAsStateWithLifecycle()
+    val milestones by viewModel.milestones.collectAsStateWithLifecycle()
+    val healths by viewModel.healths.collectAsStateWithLifecycle()
+    val memories by viewModel.memories.collectAsStateWithLifecycle()
+    val reminders by viewModel.reminders.collectAsStateWithLifecycle()
+    val movementRecords by viewModel.movementRecords.collectAsStateWithLifecycle()
+    val movementCompletions by viewModel.movementCompletions.collectAsStateWithLifecycle()
+    val isPremium by viewModel.isPremium.collectAsStateWithLifecycle()
+    val activePremiumPlan by viewModel.activePremiumPlan.collectAsStateWithLifecycle()
+    val physioQuestions by viewModel.physioQuestions.collectAsStateWithLifecycle()
+    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val isDeletingAccount by viewModel.isDeletingAccount.collectAsStateWithLifecycle()
+    val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+
+    LaunchedEffect(statusMessage) {
+        val msg = statusMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    BackHandler(enabled = secondaryRoute != SecondaryRoute.NONE || activeTab != PrimaryTab.HOME) {
+        if (secondaryRoute != SecondaryRoute.NONE) {
+            onSelectSecondaryRoute(SecondaryRoute.NONE)
+        } else {
+            onSelectPrimaryTab(PrimaryTab.HOME)
+        }
+    }
+
+    if (showAddBabyDialog || editingBaby != null) {
+        val targetBaby = editingBaby
+        BabyProfileFormDialog(
+            initialBaby = targetBaby,
+            onDismiss = {
+                showAddBabyDialog = false
+                editingBaby = null
+            },
+            onSave = { first, last, gender, birthDate, birthTime, weightGrams, heightCm, headCm, premature, gestWeeks, bloodType, photoUri, notes ->
+                if (targetBaby == null) {
+                    viewModel.createBaby(
+                        firstName = first,
+                        lastName = last,
+                        gender = gender,
+                        birthDateMillis = birthDate,
+                        birthTimeText = birthTime,
+                        birthWeightGrams = weightGrams,
+                        birthHeightCm = heightCm,
+                        birthHeadCm = headCm,
+                        premature = premature,
+                        gestationalWeeks = gestWeeks,
+                        bloodType = bloodType,
+                        photoUri = photoUri,
+                        notes = notes
+                    )
+                } else {
+                    viewModel.updateBaby(
+                        targetBaby.copy(
+                            firstName = first,
+                            lastName = last,
+                            gender = gender.name,
+                            birthDateMillis = birthDate,
+                            birthTimeText = birthTime,
+                            birthWeightGrams = weightGrams,
+                            birthHeightCm = heightCm,
+                            birthHeadCm = headCm,
+                            premature = premature,
+                            gestationalWeeks = gestWeeks,
+                            bloodType = bloodType,
+                            photoUri = photoUri,
+                            notes = notes
+                        )
+                    )
+                }
+                showAddBabyDialog = false
+                editingBaby = null
+            }
+        )
+    }
+
+    if (showJoinFamilyDialog) {
+        JoinFamilyDialog(
+            onDismiss = { showJoinFamilyDialog = false },
+            onJoin = { code ->
+                viewModel.joinWithInviteCode(code)
+                showJoinFamilyDialog = false
+            }
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWideScreen = maxWidth >= 840.dp
+
+        Scaffold(
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                if (!isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
+                    NavigationBar {
+                        PrimaryTab.entries.forEach { tab ->
+                            NavigationBarItem(
+                                selected = activeTab == tab,
+                                onClick = { onSelectPrimaryTab(tab) },
+                                icon = { Icon(tab.icon, contentDescription = tab.labelTr) },
+                                label = { Text(tab.labelTr, maxLines = 1) },
+                                modifier = Modifier.testTag(tab.testTagName)
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
+                    NavigationRail(
+                        modifier = Modifier.fillMaxHeight(),
+                        header = {
+                            Icon(
+                                imageVector = Icons.Rounded.ChildCare,
+                                contentDescription = "Minik Adımlar",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(vertical = 12.dp)
+                            )
+                        }
+                    ) {
+                        PrimaryTab.entries.forEach { tab ->
+                            NavigationRailItem(
+                                selected = activeTab == tab,
+                                onClick = { onSelectPrimaryTab(tab) },
+                                icon = { Icon(tab.icon, contentDescription = tab.labelTr) },
+                                label = { Text(tab.labelTr) },
+                                modifier = Modifier.testTag(tab.testTagName)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .widthIn(max = 900.dp)
+                            .fillMaxWidth()
+                    ) {
+                        when (secondaryRoute) {
+                            SecondaryRoute.FIRST_MOVES -> {
+                                FirstMovesScreen(
+                                    selectedBaby = selectedBaby,
+                                    movementRecords = movementRecords,
+                                    movementCompletions = movementCompletions,
+                                    onBack = { onSelectSecondaryRoute(SecondaryRoute.NONE) },
+                                    onAddRecord = { milestone, dateMs, note ->
+                                        viewModel.addMovementRecord(milestone, dateMs, note)
+                                    },
+                                    onUpdateRecord = viewModel::updateMovementRecord,
+                                    onDeleteRecord = viewModel::deleteMovementRecord,
+                                    onToggleActivityCompleted = viewModel::toggleMovementActivityCompleted
+                                )
+                            }
+
+                            SecondaryRoute.MEMORIES -> {
+                                Scaffold(
+                                    topBar = {
+                                        TopAppBar(
+                                            title = { Text("Dijital Anı Defteri") },
+                                            navigationIcon = {
+                                                IconButton(onClick = { onSelectSecondaryRoute(SecondaryRoute.NONE) }) {
+                                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri")
+                                                }
+                                            }
+                                        )
+                                    }
+                                ) { memPadding ->
+                                    Box(modifier = Modifier.fillMaxSize().padding(memPadding)) {
+                                        MemoriesScreen(
+                                            selectedBaby = selectedBaby,
+                                            memories = memories,
+                                            onAddMemory = viewModel::addMemory,
+                                            onDeleteMemory = viewModel::deleteMemory
+                                        )
+                                    }
+                                }
+                            }
+
+                            SecondaryRoute.REPORTS -> {
+                                ReportsScreen(
+                                    selectedBaby = selectedBaby,
+                                    feedings = feedings,
+                                    sleeps = sleeps,
+                                    diapers = diapers,
+                                    growths = growths,
+                                    healths = healths,
+                                    onBack = { onSelectSecondaryRoute(SecondaryRoute.NONE) },
+                                    onFeedback = viewModel::postMessage
+                                )
+                            }
+
+                            SecondaryRoute.SETTINGS -> {
+                                SettingsAndRemindersScreen(
+                                    userProfile = userProfile,
+                                    userEmail = userEmail,
+                                    selectedBaby = selectedBaby,
+                                    reminders = reminders,
+                                    followSystemTheme = followSystemTheme,
+                                    darkModeEnabled = darkModeEnabled,
+                                    isSyncing = isSyncing,
+                                    isDeletingAccount = isDeletingAccount,
+                                    isPremium = isPremium,
+                                    isPhysioAdmin = viewModel.isPhysioAdmin,
+                                    activePremiumPlan = activePremiumPlan,
+                                    onBack = { onSelectSecondaryRoute(SecondaryRoute.NONE) },
+                                    onOpenPremium = { onSelectSecondaryRoute(SecondaryRoute.PREMIUM) },
+                                    onOpenPhysioAsk = { onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK) },
+                                    onUpdateUserProfile = viewModel::updateUserProfile,
+                                    onUpdateTheme = { followSys, dark ->
+                                        scope.launch {
+                                            prefs.setThemePreference(followSys, dark)
+                                        }
+                                        viewModel.postMessage(
+                                            when {
+                                                followSys -> "Sistem teması etkinleştirildi."
+                                                dark -> "Koyu tema seçildi."
+                                                else -> "Açık tema seçildi."
+                                            }
+                                        )
+                                    },
+                                    onCreateInvite = viewModel::createFamilyInvite,
+                                    onJoinWithInvite = viewModel::joinWithInviteCode,
+                                    onSaveReminder = { cat, title, msg, hr, min, repeat, enabled ->
+                                        viewModel.saveReminder(context, cat, title, msg, hr, min, repeat, enabled)
+                                    },
+                                    onToggleReminder = { rem ->
+                                        viewModel.toggleReminder(context, rem)
+                                    },
+                                    onDeleteReminder = { remId ->
+                                        viewModel.deleteReminder(context, remId)
+                                    },
+                                    onSyncNow = viewModel::syncNow,
+                                    onSignOut = {
+                                        signOut(
+                                            credentialManager = credentialManager,
+                                            scope = scope
+                                        )
+                                    },
+                                    onDeleteAccount = {
+                                        viewModel.deleteAccount(activity, credentialManager)
+                                    },
+                                    onFeedback = viewModel::postMessage
+                                )
+                            }
+
+                            SecondaryRoute.PHYSIO_ASK -> {
+                                PhysioAskScreen(
+                                    selectedBaby = selectedBaby,
+                                    isPremium = isPremium,
+                                    isPhysioAdmin = viewModel.isPhysioAdmin,
+                                    questions = physioQuestions,
+                                    onBack = { onSelectSecondaryRoute(SecondaryRoute.NONE) },
+                                    onOpenPremium = { onSelectSecondaryRoute(SecondaryRoute.PREMIUM) },
+                                    onSubmitQuestion = viewModel::submitPhysioQuestion,
+                                    onAnswerQuestion = viewModel::answerPhysioQuestion,
+                                    onDeleteQuestion = viewModel::deletePhysioQuestion
+                                )
+                            }
+
+                            SecondaryRoute.PREMIUM -> {
+                                PremiumMembershipScreen(
+                                    isPremium = isPremium,
+                                    activePlan = activePremiumPlan,
+                                    activatedAtMillis = userProfile?.premiumActivatedAtMillis ?: 0L,
+                                    onBack = { onSelectSecondaryRoute(SecondaryRoute.NONE) },
+                                    onActivatePlan = viewModel::activatePremium,
+                                    onCancelPremium = viewModel::cancelPremium,
+                                    onOpenPhysioAsk = { onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK) }
+                                )
+                            }
+
+                            SecondaryRoute.NONE -> {
+                                when (activeTab) {
+                                    PrimaryTab.HOME -> HomeDashboardScreen(
+                                        babies = babies,
+                                        selectedBaby = selectedBaby,
+                                        feedings = feedings,
+                                        sleeps = sleeps,
+                                        diapers = diapers,
+                                        growths = growths,
+                                        healths = healths,
+                                        movementRecords = movementRecords,
+                                        isPremium = isPremium,
+                                        isPhysioAdmin = viewModel.isPhysioAdmin,
+                                        physioQuestionCount = physioQuestions.size,
+                                        pendingPhysioCount = physioQuestions.count {
+                                            PhysioQuestionStatus.fromRaw(it.status) == PhysioQuestionStatus.PENDING
+                                        },
+                                        isSyncing = isSyncing,
+                                        isDarkTheme = isDarkTheme,
+                                        onToggleTheme = {
+                                            val nextDark = !isDarkTheme
+                                            scope.launch {
+                                                prefs.setThemePreference(followSystem = false, darkEnabled = nextDark)
+                                            }
+                                            viewModel.postMessage(
+                                                if (nextDark) "Koyu tema etkinleştirildi." else "Açık tema etkinleştirildi."
+                                            )
+                                        },
+                                        onSelectBaby = viewModel::selectBaby,
+                                        onAddBabyClick = { showAddBabyDialog = true },
+                                        onEditBabyClick = { baby -> editingBaby = baby },
+                                        onJoinInviteClick = { showJoinFamilyDialog = true },
+                                        onSyncNow = viewModel::syncNow,
+                                        onNavigateToCare = { tab ->
+                                            careTabIndex = tab
+                                            onSelectPrimaryTab(PrimaryTab.CARE)
+                                        },
+                                        onNavigateToGrowth = {
+                                            devTabIndex = 0
+                                            onSelectPrimaryTab(PrimaryTab.DEV)
+                                        },
+                                        onNavigateToHealth = { onSelectPrimaryTab(PrimaryTab.HEALTH) },
+                                        onNavigateToActivities = { onSelectPrimaryTab(PrimaryTab.GAMES) },
+                                        onNavigateToFirstMoves = { onSelectSecondaryRoute(SecondaryRoute.FIRST_MOVES) },
+                                        onNavigateToMemories = { onSelectSecondaryRoute(SecondaryRoute.MEMORIES) },
+                                        onNavigateToReports = { onSelectSecondaryRoute(SecondaryRoute.REPORTS) },
+                                        onNavigateToSettings = { onSelectSecondaryRoute(SecondaryRoute.SETTINGS) },
+                                        onNavigateToPhysioAsk = { onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK) },
+                                        onNavigateToPremium = { onSelectSecondaryRoute(SecondaryRoute.PREMIUM) },
+                                        onQuickStartSleep = {
+                                            viewModel.startSleep(SleepType.DAY_NAP)
+                                        },
+                                        onQuickStopSleep = { activeSleep ->
+                                            viewModel.finishActiveSleep(
+                                                activeSleep,
+                                                com.example.domain.SleepQuality.PEACEFUL,
+                                                null
+                                            )
+                                        }
+                                    )
+
+                                    PrimaryTab.CARE -> CareTrackingScreen(
+                                        selectedTab = careTabIndex,
+                                        onSelectTab = { careTabIndex = it },
+                                        selectedBaby = selectedBaby,
+                                        feedings = feedings,
+                                        sleeps = sleeps,
+                                        diapers = diapers,
+                                        onAddFeeding = { type, side, lMin, rMin, ml, formulaType, foodName, allergy, reactionNotes, notes ->
+                                            viewModel.addFeeding(
+                                                type, side, lMin, rMin, ml, formulaType, foodName, allergy, reactionNotes, notes
+                                            )
+                                        },
+                                        onDeleteFeeding = viewModel::deleteFeeding,
+                                        onStartSleep = { sleepType ->
+                                            viewModel.startSleep(sleepType)
+                                        },
+                                        onLogCompletedSleep = { sleepType, durationMin, quality, notes ->
+                                            viewModel.logCompletedSleep(sleepType, durationMin, quality, notes)
+                                        },
+                                        onFinishActiveSleep = viewModel::finishActiveSleep,
+                                        onDeleteSleep = viewModel::deleteSleep,
+                                        onAddDiaper = { diaperType, color, consistency, rash, notes ->
+                                            viewModel.addDiaper(diaperType, color, consistency, rash, notes)
+                                        },
+                                        onDeleteDiaper = viewModel::deleteDiaper,
+                                        onNavigateToReminders = { onSelectSecondaryRoute(SecondaryRoute.SETTINGS) }
+                                    )
+
+                                    PrimaryTab.DEV -> DevelopmentAndActivitiesScreen(
+                                        selectedTab = devTabIndex,
+                                        onSelectTab = { devTabIndex = it },
+                                        selectedBaby = selectedBaby,
+                                        growths = growths,
+                                        milestones = milestones,
+                                        onAddGrowth = { w, h, hc, notes ->
+                                            viewModel.addGrowth(w, h, hc, notes)
+                                        },
+                                        onToggleMilestone = viewModel::toggleMilestone
+                                    )
+
+                                    PrimaryTab.HEALTH -> HealthScreen(
+                                        selectedBaby = selectedBaby,
+                                        healths = healths,
+                                        onAddHealthRecord = { recordType, title, subtitle, doseOrDetail, status, scheduledMillis, doctorName, clinicName, notes ->
+                                            viewModel.addHealthRecord(
+                                                recordType, title, subtitle, doseOrDetail, status, scheduledMillis, doctorName, clinicName, notes
+                                            )
+                                        },
+                                        onToggleHealthCompleted = viewModel::toggleHealthCompleted,
+                                        onDeleteHealth = viewModel::deleteHealth,
+                                        onNavigateToReminders = { onSelectSecondaryRoute(SecondaryRoute.SETTINGS) }
+                                    )
+
+                                    PrimaryTab.GAMES -> GamesScreen(
+                                        selectedBaby = selectedBaby,
+                                        movementRecords = movementRecords,
+                                        onAddMovementRecord = { milestone, dateMs, note ->
+                                            viewModel.addMovementRecord(milestone, dateMs, note)
+                                        },
+                                        onInspectGame = {}
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JoinFamilyDialog(
+    onDismiss: () -> Unit,
+    onJoin: (String) -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Aile Davet Kodu ile Katıl") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Eşinizin veya aile üyenizin paylaştığı davet kodunu girerek bebeğin tüm kayıtlarını ortak görüntüleyebilirsiniz.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.uppercase().trim() },
+                    label = { Text("Davet Kodu (ör. MA8K2P9Q)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("join_family_code_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onJoin(code) },
+                enabled = code.length >= 6,
+                modifier = Modifier.testTag("join_family_confirm_button")
+            ) {
+                Text("Katıl")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("İptal") }
+        }
+    )
+}

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "625076927484",
+    "project_id": "gmp-demo-project-698300702",
+    "storage_bucket": "gmp-demo-project-698300702.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:625076927484:android:5aa0b1f600d7653cc35079",
+        "android_client_info": {
+          "package_name": "com.minikadimlar.bebekgelisimi"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "625076927484-7kn64lch04ms21k4vrf069ugfco1hhvh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.minikadimlar.bebekgelisimi",
+            "certificate_hash": "7e9d5fa0434743913851f1e388a3c1fe1c498319"
+          }
+        },
+        {
+          "client_id": "625076927484-k9h5m8o5ph0p01p8cmq3sr9gg2s2i46t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADbJqiwOuuC_bI1uGPMQ23VcctcFdUYTg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "625076927484-k9h5m8o5ph0p01p8cmq3sr9gg2s2i46t.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

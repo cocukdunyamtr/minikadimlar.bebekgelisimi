@@ -1,0 +1,777 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isPhysioAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email != null &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email.lower() in [
+               'tvmutfakankara@gmail.com',
+               'uzm.fizyoterapistanne@gmail.com'
+             ];
+    }
+
+    function isValidMemberList(members) {
+      return members is list &&
+             members.size() >= 1 &&
+             members.size() <= 10 &&
+             members[0] is string;
+    }
+
+    function isValidTimestamps(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 60 &&
+             data.email is string &&
+             data.email.size() <= 120 &&
+             data.relationRole in ['ANNE', 'BABA', 'BAKICI', 'DIGER'] &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('premiumActive' in data) || data.premiumActive is bool) &&
+             (!('premiumPlan' in data) || data.premiumPlan in ['MONTHLY', 'YEARLY']) &&
+             (!('premiumActivatedAtMillis' in data) || (data.premiumActivatedAtMillis is int && data.premiumActivatedAtMillis >= 0));
+    }
+
+    function isValidPhysioQuestion(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             (!('parentName' in data) || (data.parentName is string && data.parentName.size() <= 80)) &&
+             data.babyId is string &&
+             data.babyId.size() >= 1 &&
+             data.babyId.size() <= 128 &&
+             data.babyName is string &&
+             data.babyName.size() >= 1 &&
+             data.babyName.size() <= 80 &&
+             data.babyAgeMonths is int &&
+             data.babyAgeMonths >= 0 &&
+             data.babyAgeMonths <= 60 &&
+             data.topic in ['CRAWLING', 'WALKING', 'POSTURE_BALANCE', 'MUSCLE_TONE', 'PREMATURE_MOVEMENT', 'GENERAL'] &&
+             data.questionText is string &&
+             data.questionText.size() >= 10 &&
+             data.questionText.size() <= 1000 &&
+             data.status in ['PENDING', 'ANSWERED'] &&
+             (!('answerText' in data) || (data.answerText is string && data.answerText.size() <= 2000)) &&
+             (!('answeredBy' in data) || (data.answeredBy is string && data.answeredBy.size() <= 100)) &&
+             (!('answeredAtMillis' in data) || (data.answeredAtMillis is int && data.answeredAtMillis >= 0));
+    }
+
+    function isPremiumUser(userId) {
+      return isPhysioAdmin() || (
+        exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.get('premiumActive', false) == true
+      );
+    }
+
+    function isValidBaby(data) {
+      return data.ownerId is string &&
+             data.ownerId.size() >= 1 &&
+             data.ownerId.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.ownerId in data.memberUids &&
+             data.inviteCode is string &&
+             data.inviteCode.size() >= 6 &&
+             data.inviteCode.size() <= 16 &&
+             data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.firstName is string &&
+             data.firstName.size() >= 1 &&
+             data.firstName.size() <= 40 &&
+             data.lastName is string &&
+             data.lastName.size() <= 40 &&
+             data.gender in ['KIZ', 'ERKEK', 'BELIRTILMEDI'] &&
+             data.birthDateMillis is int &&
+             data.birthTimeText is string &&
+             data.birthTimeText.size() <= 10 &&
+             data.birthWeightGrams is int &&
+             data.birthWeightGrams >= 200 &&
+             data.birthWeightGrams <= 8000 &&
+             data.birthHeightCm is number &&
+             data.birthHeightCm >= 25 &&
+             data.birthHeightCm <= 75 &&
+             data.birthHeadCm is number &&
+             data.birthHeadCm >= 20 &&
+             data.birthHeadCm <= 55 &&
+             data.premature is bool &&
+             data.gestationalWeeks is int &&
+             data.gestationalWeeks >= 20 &&
+             data.gestationalWeeks <= 44 &&
+             (!('bloodType' in data) || (data.bloodType is string && data.bloodType.size() <= 16)) &&
+             (!('photoUri' in data) || (data.photoUri is string && data.photoUri.size() <= 500)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidInvite(data) {
+      return data.babyId is string &&
+             isValidId(data.babyId) &&
+             data.babyName is string &&
+             data.babyName.size() >= 1 &&
+             data.babyName.size() <= 80 &&
+             data.ownerId is string &&
+             data.ownerId.size() >= 1 &&
+             data.ownerId.size() <= 128 &&
+             data.ownerName is string &&
+             data.ownerName.size() >= 1 &&
+             data.ownerName.size() <= 60 &&
+             data.active is bool &&
+             (!('invitedEmail' in data) || (data.invitedEmail is string && data.invitedEmail.size() <= 120));
+    }
+
+    function isValidBabyRecordBase(data, babyId) {
+      return data.babyId == babyId &&
+             data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             isValidMemberList(data.memberUids);
+    }
+
+    function isValidFeeding(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.feedingType in ['BREAST', 'BOTTLE', 'SOLID'] &&
+             data.side in ['LEFT', 'RIGHT', 'BOTH', 'NONE'] &&
+             data.leftMinutes is int && data.leftMinutes >= 0 && data.leftMinutes <= 240 &&
+             data.rightMinutes is int && data.rightMinutes >= 0 && data.rightMinutes <= 240 &&
+             data.amountMl is int && data.amountMl >= 0 && data.amountMl <= 2000 &&
+             data.formulaType is string && data.formulaType.size() <= 60 &&
+             data.foodName is string && data.foodName.size() <= 80 &&
+             data.allergyReaction is string && data.allergyReaction.size() <= 60 &&
+             (!('reactionNotes' in data) || (data.reactionNotes is string && data.reactionNotes.size() <= 300)) &&
+             data.timestampMillis is int &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidSleep(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.sleepType in ['DAY_NAP', 'NIGHT'] &&
+             data.startMillis is int &&
+             data.endMillis is int &&
+             data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 1440 &&
+             data.quality in ['PEACEFUL', 'RESTLESS', 'FREQUENT_WAKE'] &&
+             data.active is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidDiaper(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.diaperType in ['WET', 'DIRTY', 'BOTH', 'DRY'] &&
+             data.stoolColor is string && data.stoolColor.size() <= 40 &&
+             data.stoolConsistency is string && data.stoolConsistency.size() <= 40 &&
+             data.rashObserved is bool &&
+             data.timestampMillis is int &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidGrowth(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.weightKg is number && data.weightKg >= 0.3 && data.weightKg <= 40 &&
+             data.heightCm is number && data.heightCm >= 25 && data.heightCm <= 150 &&
+             data.headCm is number && data.headCm >= 20 && data.headCm <= 65 &&
+             data.timestampMillis is int &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidMilestone(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.milestoneKey is string && data.milestoneKey.size() >= 1 && data.milestoneKey.size() <= 80 &&
+             data.category in ['MOTOR', 'COGNITIVE', 'LANGUAGE', 'SOCIAL', 'EMOTIONAL'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.targetMonth is int && data.targetMonth >= 0 && data.targetMonth <= 60 &&
+             data.completed is bool &&
+             data.completedMillis is int &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidHealth(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.recordType in ['VACCINE', 'APPOINTMENT', 'MEDICATION', 'TOOTH', 'SYMPTOM', 'NOTE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.subtitle is string && data.subtitle.size() <= 120 &&
+             (!('doseOrDetail' in data) || (data.doseOrDetail is string && data.doseOrDetail.size() <= 120)) &&
+             data.status in ['PLANNED', 'COMPLETED', 'CANCELLED'] &&
+             data.scheduledMillis is int &&
+             data.completedMillis is int &&
+             (!('doctorName' in data) || (data.doctorName is string && data.doctorName.size() <= 80)) &&
+             (!('clinicName' in data) || (data.clinicName is string && data.clinicName.size() <= 80)) &&
+             (!('sourceInfo' in data) || (data.sourceInfo is string && data.sourceInfo.size() <= 160)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 600));
+    }
+
+    function isValidMemory(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.milestoneTag in ['FIRST_SMILE', 'FIRST_WORD', 'FIRST_STEP', 'FIRST_TOOTH', 'SPECIAL_DAY', 'ALBUM'] &&
+             data.mediaType in ['PHOTO', 'VIDEO', 'NOTE'] &&
+             (!('mediaUri' in data) || (data.mediaUri is string && data.mediaUri.size() <= 600)) &&
+             data.note is string && data.note.size() <= 1000 &&
+             data.timestampMillis is int;
+    }
+
+    function isValidReminder(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.category in ['FEEDING', 'SLEEP', 'VACCINE', 'APPOINTMENT', 'MEDICATION', 'DAILY_TIP', 'SPECIAL_DAY'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() <= 300 &&
+             data.hourOfDay is int && data.hourOfDay >= 0 && data.hourOfDay <= 23 &&
+             data.minuteOfHour is int && data.minuteOfHour >= 0 && data.minuteOfHour <= 59 &&
+             data.repeatDaily is bool &&
+             data.enabled is bool &&
+             data.scheduledMillis is int;
+    }
+
+    function isValidMovementRecord(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.milestoneType in [
+               'FOUR_POINT_STANCE',
+               'FIRST_FORWARD_CRAWL',
+               'PULL_TO_STAND',
+               'CRUISE_FURNITURE',
+               'STAND_UNSUPPORTED',
+               'FIRST_INDEPENDENT_STEP',
+               'INDEPENDENT_WALKING'
+             ] &&
+             data.achievedDateMillis is int &&
+             data.achievedDateMillis > 0 &&
+             data.parentNote is string &&
+             data.parentNote.size() <= 1000;
+    }
+
+    function isValidMovementCompletion(data, babyId) {
+      return isValidBabyRecordBase(data, babyId) &&
+             data.activityId is string &&
+             data.activityId.size() >= 1 &&
+             data.activityId.size() <= 40 &&
+             data.activityTitle is string &&
+             data.activityTitle.size() >= 1 &&
+             data.activityTitle.size() <= 120 &&
+             data.dateKey is string &&
+             data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.completedMillis is int &&
+             data.completedMillis >= 0;
+    }
+
+    function isBabyMemberInParent(babyId) {
+      return exists(/databases/$(database)/documents/babies/$(babyId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/babies/$(babyId)).data.memberUids;
+    }
+
+    // 1. User Profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'relationRole', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'relationRole', 'photoUrl', 'premiumActive', 'premiumPlan', 'premiumActivatedAtMillis', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamps(incoming()) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'relationRole', 'photoUrl', 'premiumActive', 'premiumPlan', 'premiumActivatedAtMillis', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /physio_questions/{questionId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(questionId) && (request.auth.uid == userId || isPhysioAdmin());
+        allow list: if isSignedIn() && (request.auth.uid == userId || isPhysioAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(questionId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().status == 'PENDING' &&
+                         !('answerText' in incoming()) &&
+                         !('answeredBy' in incoming()) &&
+                         !('answeredAtMillis' in incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'babyId', 'babyName', 'babyAgeMonths',
+                           'topic', 'questionText', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'parentName', 'babyId', 'babyName', 'babyAgeMonths',
+                           'topic', 'questionText', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidPhysioQuestion(incoming()) &&
+                         isPremiumUser(userId);
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(questionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidPhysioQuestion(incoming()) && (
+                           (request.auth.uid == userId &&
+                            existing().status == 'PENDING' &&
+                            incoming().status == existing().status &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'questionText', 'updatedAt']) &&
+                            isPremiumUser(userId)) ||
+                           (isPhysioAdmin() &&
+                            incoming().status == 'ANSWERED' &&
+                            incoming().answerText is string &&
+                            incoming().answerText.size() >= 5 &&
+                            incoming().answerText.size() <= 2000 &&
+                            incoming().answeredBy is string &&
+                            incoming().answeredBy.size() >= 2 &&
+                            incoming().answeredBy.size() <= 100 &&
+                            incoming().answeredAtMillis is int &&
+                            incoming().answeredAtMillis >= 0 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'status', 'answerText', 'answeredBy', 'answeredAtMillis', 'updatedAt'
+                            ]))
+                         );
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(questionId) && request.auth.uid == userId;
+      }
+    }
+
+    // CollectionGroup read access for the verified physiotherapist admin account
+    match /{path=**}/physio_questions/{questionId} {
+      allow get, list: if isPhysioAdmin();
+    }
+
+    // 2. Babies (Shared family profiles)
+    match /babies/{babyId} {
+      allow get: if isSignedIn() && isValidId(babyId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() &&
+                       isValidId(babyId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'memberUids', 'inviteCode', 'firstName', 'lastName', 'gender',
+                         'birthDateMillis', 'birthTimeText', 'birthWeightGrams', 'birthHeightCm',
+                         'birthHeadCm', 'premature', 'gestationalWeeks', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'memberUids', 'inviteCode', 'firstName', 'lastName', 'gender',
+                         'birthDateMillis', 'birthTimeText', 'birthWeightGrams', 'birthHeightCm',
+                         'birthHeadCm', 'premature', 'gestationalWeeks', 'bloodType', 'photoUri',
+                         'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamps(incoming()) &&
+                       isValidBaby(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(babyId) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidBaby(incoming()) && (
+                         (request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'firstName', 'lastName', 'gender', 'birthDateMillis', 'birthTimeText',
+                            'birthWeightGrams', 'birthHeightCm', 'birthHeadCm', 'premature',
+                            'gestationalWeeks', 'bloodType', 'photoUri', 'notes', 'memberUids', 'updatedAt'
+                          ])) ||
+                         (!(request.auth.uid in existing().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          request.auth.uid in incoming().memberUids &&
+                          exists(/databases/$(database)/documents/invites/$(existing().inviteCode)) &&
+                          get(/databases/$(database)/documents/invites/$(existing().inviteCode)).data.active == true &&
+                          get(/databases/$(database)/documents/invites/$(existing().inviteCode)).data.babyId == babyId)
+                       );
+      allow delete: if isSignedIn() && isValidId(babyId) && existing().ownerId == request.auth.uid;
+
+      // Subcollections under /babies/{babyId}
+      match /feedings/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'feedingType', 'side',
+                           'leftMinutes', 'rightMinutes', 'amountMl', 'formulaType',
+                           'foodName', 'allergyReaction', 'timestampMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'feedingType', 'side',
+                           'leftMinutes', 'rightMinutes', 'amountMl', 'formulaType',
+                           'foodName', 'allergyReaction', 'reactionNotes', 'timestampMillis',
+                           'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidFeeding(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidFeeding(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'feedingType', 'side', 'leftMinutes', 'rightMinutes', 'amountMl',
+                           'formulaType', 'foodName', 'allergyReaction', 'reactionNotes',
+                           'timestampMillis', 'notes', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /sleeps/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'sleepType', 'startMillis',
+                           'endMillis', 'durationMinutes', 'quality', 'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'sleepType', 'startMillis',
+                           'endMillis', 'durationMinutes', 'quality', 'active', 'notes',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidSleep(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidSleep(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'sleepType', 'startMillis', 'endMillis', 'durationMinutes',
+                           'quality', 'active', 'notes', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /diapers/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'diaperType', 'stoolColor',
+                           'stoolConsistency', 'rashObserved', 'timestampMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'diaperType', 'stoolColor',
+                           'stoolConsistency', 'rashObserved', 'timestampMillis', 'notes',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidDiaper(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidDiaper(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'diaperType', 'stoolColor', 'stoolConsistency', 'rashObserved',
+                           'timestampMillis', 'notes', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /growths/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'weightKg', 'heightCm',
+                           'headCm', 'timestampMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'weightKg', 'heightCm',
+                           'headCm', 'timestampMillis', 'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidGrowth(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidGrowth(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'weightKg', 'heightCm', 'headCm', 'timestampMillis',
+                           'notes', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /milestones/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'milestoneKey', 'category',
+                           'title', 'targetMonth', 'completed', 'completedMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'milestoneKey', 'category',
+                           'title', 'targetMonth', 'completed', 'completedMillis', 'notes',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidMilestone(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidMilestone(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'milestoneKey', 'category', 'title', 'targetMonth',
+                           'completed', 'completedMillis', 'notes', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /healths/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'recordType', 'title',
+                           'subtitle', 'status', 'scheduledMillis', 'completedMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'recordType', 'title',
+                           'subtitle', 'doseOrDetail', 'status', 'scheduledMillis',
+                           'completedMillis', 'doctorName', 'clinicName', 'sourceInfo',
+                           'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidHealth(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidHealth(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'recordType', 'title', 'subtitle', 'doseOrDetail', 'status',
+                           'scheduledMillis', 'completedMillis', 'doctorName', 'clinicName',
+                           'sourceInfo', 'notes', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /memories/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'title', 'milestoneTag',
+                           'mediaType', 'note', 'timestampMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'title', 'milestoneTag',
+                           'mediaType', 'mediaUri', 'note', 'timestampMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidMemory(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidMemory(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'milestoneTag', 'mediaType', 'mediaUri',
+                           'note', 'timestampMillis', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /reminders/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'category', 'title', 'message',
+                           'hourOfDay', 'minuteOfHour', 'repeatDaily', 'enabled',
+                           'scheduledMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'category', 'title', 'message',
+                           'hourOfDay', 'minuteOfHour', 'repeatDaily', 'enabled',
+                           'scheduledMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidReminder(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidReminder(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'category', 'title', 'message', 'hourOfDay', 'minuteOfHour',
+                           'repeatDaily', 'enabled', 'scheduledMillis', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /movement_records/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'milestoneType',
+                           'achievedDateMillis', 'parentNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'milestoneType',
+                           'achievedDateMillis', 'parentNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidMovementRecord(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidMovementRecord(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'milestoneType', 'achievedDateMillis', 'parentNote',
+                           'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /movement_completions/{entryId} {
+        allow get: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         incoming().userId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'babyId', 'userId', 'memberUids', 'activityId',
+                           'activityTitle', 'dateKey', 'completedMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'babyId', 'userId', 'memberUids', 'activityId',
+                           'activityTitle', 'dateKey', 'completedMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamps(incoming()) &&
+                         isValidMovementCompletion(incoming(), babyId) &&
+                         isBabyMemberInParent(babyId);
+        allow update: if isSignedIn() && isValidId(babyId) && isValidId(entryId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().babyId == existing().babyId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidMovementCompletion(incoming(), babyId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'activityId', 'activityTitle', 'dateKey',
+                           'completedMillis', 'memberUids', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(babyId) && isValidId(entryId) && request.auth.uid in existing().memberUids;
+      }
+    }
+
+    // 3. Family Invites (Single-document lookup by code only; no list)
+    match /invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['babyId', 'babyName', 'ownerId', 'ownerName', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['babyId', 'babyName', 'ownerId', 'ownerName', 'invitedEmail', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamps(incoming()) &&
+                       isValidInvite(incoming()) &&
+                       exists(/databases/$(database)/documents/babies/$(incoming().babyId)) &&
+                       get(/databases/$(database)/documents/babies/$(incoming().babyId)).data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().babyId == existing().babyId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidInvite(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['babyName', 'ownerName', 'invitedEmail', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,318 @@
+package com.example
+
+import com.example.data.local.MovementActivityCompletionEntity
+import com.example.data.local.MovementRecordEntity
+import com.example.data.local.PhysioQuestionEntity
+import com.example.domain.ActivityCatalog
+import com.example.domain.AdminConfig
+import com.example.domain.BabyGender
+import com.example.domain.BabyProfile
+import com.example.domain.DailyMovementBlockType
+import com.example.domain.DailyMovementPlanGenerator
+import com.example.domain.FirstMovesCatalog
+import com.example.domain.FirstMovesFeaturedPicker
+import com.example.domain.GrowthMetric
+import com.example.domain.HealthRecordType
+import com.example.domain.MilestoneCatalog
+import com.example.domain.MovementDomain
+import com.example.domain.MovementMilestoneType
+import com.example.domain.MovementRoadmapBuilder
+import com.example.domain.NationalVaccineSchedule
+import com.example.domain.PhysioQuestionStatus
+import com.example.domain.PhysioTopic
+import com.example.domain.PremiumPlan
+import com.example.domain.ReminderCategory
+import com.example.domain.RoadmapStageStatus
+import com.example.domain.UserProfile
+import com.example.domain.WhoGrowthStandards
+import com.example.ui.components.StepActionAnimation
+import com.example.ui.components.StepVisualCatalog
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.concurrent.TimeUnit
+
+class ExampleUnitTest {
+
+    @Test
+    fun `baby profile computes chronological and premature corrected age`() {
+        val now = 1_750_000_000_000L
+        val fourMonthsAgo = now - TimeUnit.DAYS.toMillis(122)
+        val prematureBaby = BabyProfile(
+            id = "baby_1",
+            firstName = "Deniz",
+            birthDateMillis = fourMonthsAgo,
+            premature = true,
+            gestationalWeeks = 32L
+        )
+
+        assertTrue(prematureBaby.chronologicalDays(now) == 122L)
+        assertTrue(prematureBaby.correctedMonthsExact(now) < prematureBaby.chronologicalMonthsExact(now))
+        val correctedSummary = prematureBaby.correctedAgeSummaryTr(now)
+        assertNotNull(correctedSummary)
+        assertTrue(correctedSummary!!.contains("Düzeltilmiş"))
+    }
+
+    @Test
+    fun `term baby does not have premature corrected age`() {
+        val now = 1_750_000_000_000L
+        val baby = BabyProfile(
+            id = "baby_2",
+            firstName = "Ece",
+            birthDateMillis = now - TimeUnit.DAYS.toMillis(90),
+            premature = false,
+            gestationalWeeks = 40L
+        )
+        assertNull(baby.correctedAgeSummaryTr(now))
+        assertTrue(baby.ageSummaryTr(now).contains("3 aylık"))
+    }
+
+    @Test
+    fun `who growth evaluation identifies normal percentile range`() {
+        val summary = WhoGrowthStandards.evaluateValue(
+            metric = GrowthMetric.WEIGHT,
+            gender = BabyGender.KIZ,
+            monthExact = 6.0,
+            value = 7.3
+        )
+        assertTrue(summary.contains("Normal WHO referans aralığında"))
+    }
+
+    @Test
+    fun `national vaccine schedule and activity catalog provide Turkish data`() {
+        assertTrue(NationalVaccineSchedule.templates.size >= 15)
+        assertTrue(NationalVaccineSchedule.SOURCE_ATTRIBUTION.contains("T.C. Sağlık Bakanlığı"))
+        assertTrue(MilestoneCatalog.templates.size >= 15)
+        assertEquals(0..24, ActivityCatalog.monthsRange)
+        assertEquals(250, ActivityCatalog.all.size)
+        assertEquals(250, ActivityCatalog.all.map { it.id }.distinct().size)
+        assertEquals(listOf(HealthRecordType.VACCINE), HealthRecordType.entries)
+        assertEquals(HealthRecordType.VACCINE, HealthRecordType.fromRaw("APPOINTMENT"))
+        assertFalse(ReminderCategory.entries.any { it.name == "APPOINTMENT" || it.name == "MEDICATION" })
+
+        for (month in ActivityCatalog.monthsRange) {
+            val monthGames = ActivityCatalog.forMonth(month)
+            assertEquals("Ay $month için 10 oyun olmalı", 10, monthGames.size)
+            assertTrue(monthGames.all {
+                it.monthAge == month &&
+                    it.safetyWarning.isNotBlank() &&
+                    it.steps.isNotEmpty() &&
+                    it.stepGuides.size == 3 &&
+                    it.stepGuides.all { step ->
+                        step.title.isNotBlank() &&
+                            step.instruction.isNotBlank() &&
+                            step.cueLabel.isNotBlank()
+                    }
+            })
+        }
+    }
+
+    @Test
+    fun `every game step has its own unique step visual plan across all 250 games`() {
+        assertEquals(250, StepVisualCatalog.allExplicitPlans().size)
+
+        for (act in ActivityCatalog.all) {
+            assertTrue("Eksik StepVisualCatalog kaydı: ${act.id}", StepVisualCatalog.hasExplicitPlan(act.id))
+            val resolvedPlans = act.stepGuides.mapIndexed { idx, step ->
+                StepVisualCatalog.resolve(
+                    activityId = act.id,
+                    stepIndex = idx,
+                    motion = step.motion,
+                    cueLabel = step.cueLabel
+                )
+            }
+            assertEquals("${act.id} için 3 adım planı olmalı", 3, resolvedPlans.size)
+
+            val distinctSignatures = resolvedPlans.map {
+                listOf(it.action, it.backdropRes, it.variant, it.focalX, it.focalY)
+            }.distinct()
+            assertEquals(
+                "${act.id} (${act.title}) adımları birbirinin aynı olmamalı",
+                3,
+                distinctSignatures.size
+            )
+
+            assertTrue(
+                "${act.id} tüm adımlarında actionHint ve zoom aralığı olmalı",
+                resolvedPlans.all { it.actionHint.isNotBlank() && it.zoomMax > it.zoomMin }
+            )
+        }
+
+        val m0g8 = ActivityCatalog.all.first { it.id == "m0_g8" }
+        val step1Plan = StepVisualCatalog.resolve("m0_g8", 0, m0g8.stepGuides[0].motion, m0g8.stepGuides[0].cueLabel)
+        val step2Plan = StepVisualCatalog.resolve("m0_g8", 1, m0g8.stepGuides[1].motion, m0g8.stepGuides[1].cueLabel)
+        val step3Plan = StepVisualCatalog.resolve("m0_g8", 2, m0g8.stepGuides[2].motion, m0g8.stepGuides[2].cueLabel)
+
+        assertEquals(R.drawable.img_step_red_pompon, step1Plan.backdropRes)
+        assertEquals(StepActionAnimation.RED_POMPON_CENTER_HOLD, step1Plan.action)
+        assertEquals(StepActionAnimation.RED_POMPON_HALF_ARC, step2Plan.action)
+        assertEquals(StepActionAnimation.RED_POMPON_DEPTH_ZOOM, step3Plan.action)
+    }
+
+    @Test
+    fun `first moves catalog has exact counts, safety notes, and no walker encouragement`() {
+        assertEquals(13, FirstMovesCatalog.movementStages.size)
+        assertEquals(8, FirstMovesCatalog.crawlingGuideTopics.size)
+        assertEquals(8, FirstMovesCatalog.crawlingGames.size)
+        assertEquals(9, FirstMovesCatalog.walkingStages.size)
+        assertEquals(10, FirstMovesCatalog.walkingGames.size)
+        assertEquals(7, MovementMilestoneType.entries.size)
+
+        assertTrue(FirstMovesCatalog.AGE_FLEXIBILITY_NOTE.contains("düzeltilmiş yaş"))
+        assertTrue(FirstMovesCatalog.CRAWLING_VARIATION_NOTE.contains("her bebekte görülmeyebilir"))
+        assertTrue(FirstMovesCatalog.WALKING_NEVER_FORCE_NOTE.contains("yürüteç"))
+        assertTrue(FirstMovesCatalog.healthAndSafetyGuidelines.any { it.contains("sırtüstü") })
+
+        FirstMovesCatalog.movementStages.forEach { stage ->
+            assertTrue(stage.description.isNotBlank())
+            assertTrue(stage.generalAgeRange.isNotBlank())
+            assertTrue(stage.observableBehaviors.isNotEmpty())
+            assertTrue(stage.parentTips.isNotEmpty())
+            assertTrue(stage.safetyWarnings.isNotEmpty())
+        }
+
+        (FirstMovesCatalog.crawlingGames + FirstMovesCatalog.walkingGames).forEach { game ->
+            assertTrue(game.purpose.isNotBlank())
+            assertTrue(game.suitableStage.isNotBlank())
+            assertTrue(game.materials.isNotEmpty())
+            assertTrue(game.durationMinutes > 0)
+            assertTrue(game.steps.isNotEmpty())
+            assertTrue(game.safetyWarnings.isNotEmpty())
+        }
+
+        // Verify no game recommends forcing walking or using a baby walker
+        val walkingStepText = FirstMovesCatalog.walkingGames.flatMap { it.steps }.joinToString(" ").lowercase()
+        assertFalse(walkingStepText.contains("yürüteç kullan"))
+        assertFalse(walkingStepText.contains("kollarından çekin"))
+    }
+
+    @Test
+    fun `first moves daily program, featured game picker, and roadmap work cleanly`() {
+        val now = 1_750_000_000_000L
+        val baby = BabyProfile(
+            id = "baby_mov_1",
+            firstName = "Can",
+            birthDateMillis = now - TimeUnit.DAYS.toMillis(270), // ~9 months
+            premature = true,
+            gestationalWeeks = 34L
+        )
+
+        val completed = setOf(
+            MovementMilestoneType.FOUR_POINT_STANCE,
+            MovementMilestoneType.FIRST_FORWARD_CRAWL
+        )
+        val program = DailyMovementPlanGenerator.generateForBaby(baby, completed, now)
+        assertTrue(program.isCorrectedAgeApplied)
+        assertEquals(DailyMovementBlockType.entries.size, program.blocks.size)
+        assertTrue(program.flexibilityNote.contains("uyku"))
+
+        val todayGame = FirstMovesFeaturedPicker.pickGameForToday(baby, completed, now)
+        assertTrue(todayGame.domain == MovementDomain.CRAWLING || todayGame.domain == MovementDomain.WALKING)
+        assertTrue(FirstMovesFeaturedPicker.todayDateKey(now).matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")))
+
+        val roadmap = MovementRoadmapBuilder.buildRoadmap(
+            baby = baby,
+            recordsByType = mapOf(
+                MovementMilestoneType.FOUR_POINT_STANCE to (now - 86400000L * 10 to "Halıda dört ayak durdu"),
+                MovementMilestoneType.FIRST_FORWARD_CRAWL to (now - 86400000L * 2 to "Oyuncağa doğru emekledi")
+            ),
+            nowMillis = now
+        )
+        assertEquals(13, roadmap.size)
+        assertEquals(RoadmapStageStatus.COMPLETED, roadmap[7].status) // stage_crawling
+        assertEquals(RoadmapStageStatus.CURRENT, roadmap[8].status) // stage_pull_stand
+        assertEquals(RoadmapStageStatus.UNOBSERVED, roadmap[12].status)
+        assertEquals("Henüz Gözlemlenmedi", roadmap[12].status.labelTr)
+    }
+
+    @Test
+    fun `movement Room entities have strictly zero photo or video fields`() {
+        val recordFields = MovementRecordEntity::class.java.declaredFields.map { it.name.lowercase() }
+        val completionFields = MovementActivityCompletionEntity::class.java.declaredFields.map { it.name.lowercase() }
+        val forbidden = listOf("photo", "video", "media", "image", "uri", "camera", "file")
+
+        forbidden.forEach { term ->
+            assertTrue("MovementRecordEntity yasaklı alan içeremez: $term", recordFields.none { it.contains(term) })
+            assertTrue("MovementActivityCompletionEntity yasaklı alan içeremez: $term", completionFields.none { it.contains(term) })
+        }
+
+        assertTrue(recordFields.contains("milestonetype"))
+        assertTrue(recordFields.contains("achieveddatemillis"))
+        assertTrue(recordFields.contains("parentnote"))
+        assertTrue(recordFields.contains("createdatmillis"))
+    }
+
+    @Test
+    fun `premium plans and physiotherapist question models have valid Turkish defaults`() {
+        val defaultProfile = UserProfile(userId = "u1", displayName = "Elif")
+        assertFalse(defaultProfile.premiumActive)
+        assertNull(defaultProfile.premiumPlan)
+
+        assertEquals(PremiumPlan.MONTHLY, PremiumPlan.fromRaw("UNKNOWN"))
+        assertEquals(PremiumPlan.YEARLY, PremiumPlan.fromRaw("YEARLY"))
+        assertEquals(PhysioTopic.CRAWLING, PhysioTopic.fromRaw("CRAWLING"))
+        assertEquals(PhysioTopic.GENERAL, PhysioTopic.fromRaw("OTHER"))
+        assertEquals(PhysioQuestionStatus.PENDING, PhysioQuestionStatus.fromRaw("UNKNOWN"))
+
+        val q = PhysioQuestionEntity(
+            id = "pq_1",
+            userId = "u1",
+            parentName = "Elif",
+            babyId = "b1",
+            babyName = "Defne",
+            babyAgeMonths = 8L,
+            topic = PhysioTopic.CRAWLING.name,
+            questionText = "Bebeğim karın üstünde ileri doğru hamle yapıyor.",
+            status = PhysioQuestionStatus.ANSWERED.name,
+            answerText = "Yüzüstü zamanını güvenli zeminde kısa ve sık aralıklarla destekleyebilirsiniz.",
+            answeredBy = AdminConfig.PHYSIO_ADMIN_DISPLAY_NAME,
+            answeredAtMillis = 2500L,
+            createdAtMillis = 1000L,
+            updatedAtMillis = 2500L
+        )
+        assertEquals(PhysioTopic.CRAWLING.name, q.topic)
+        assertEquals(PhysioQuestionStatus.ANSWERED.name, q.status)
+        assertEquals("Elif", q.parentName)
+        assertEquals(2500L, q.answeredAtMillis)
+        assertEquals(AdminConfig.PHYSIO_ADMIN_DISPLAY_NAME, q.answeredBy)
+    }
+
+    @Test
+    fun `physio admin email detection matches authorized admin accounts`() {
+        assertTrue(AdminConfig.isPhysioAdmin("tvmutfakankara@gmail.com"))
+        assertTrue(AdminConfig.isPhysioAdmin("  TVMUTFAKANKARA@GMAIL.COM "))
+        assertTrue(AdminConfig.isPhysioAdmin("uzm.fizyoterapistanne@gmail.com"))
+        assertTrue(AdminConfig.isPhysioAdmin("  UZM.FIZYOTERAPISTANNE@GMAIL.COM "))
+        assertFalse(AdminConfig.isPhysioAdmin("ebeveyn@gmail.com"))
+        assertFalse(AdminConfig.isPhysioAdmin(null))
+        assertFalse(AdminConfig.isPhysioAdmin(""))
+    }
+
+    @Test
+    fun `google auth diagnostics detects technical cancellations and formats errors cleanly`() {
+        assertTrue(com.example.firebase.GoogleAuthDiagnostics.isLikelyTechnicalCancellation("Activity is cancelled by the user.", 120L))
+        assertTrue(com.example.firebase.GoogleAuthDiagnostics.isLikelyTechnicalCancellation("[28444] Developer console is not set up correctly", 2500L))
+        assertTrue(com.example.firebase.GoogleAuthDiagnostics.isLikelyTechnicalCancellation("Caller has been temporarily blocked due to cool-off", 2500L))
+        assertFalse(com.example.firebase.GoogleAuthDiagnostics.isLikelyTechnicalCancellation("Activity is cancelled by the user.", 2000L))
+
+        val noCredMsg = com.example.firebase.GoogleAuthDiagnostics.formatAuthErrorMessage(
+            androidx.credentials.exceptions.NoCredentialException("No credentials available")
+        )
+        assertTrue(noCredMsg.contains("Google hesabı"))
+        assertTrue(noCredMsg.contains("tarayıcı"))
+
+        val providerMsg = com.example.firebase.GoogleAuthDiagnostics.formatAuthErrorMessage(
+            androidx.credentials.exceptions.GetCredentialProviderConfigurationException("missing provider")
+        )
+        assertTrue(providerMsg.contains("Play Hizmetleri"))
+
+        val webCanceledMsg = com.example.firebase.GoogleAuthDiagnostics.formatFirebaseAuthErrorCode(
+            "ERROR_WEB_CONTEXT_CANCELED"
+        )
+        assertTrue(webCanceledMsg.contains("iptal"))
+        val notAuthorizedMsg = com.example.firebase.GoogleAuthDiagnostics.formatFirebaseAuthErrorCode(
+            "ERROR_APP_NOT_AUTHORIZED"
+        )
+        assertTrue(notAuthorizedMsg.contains("yetkilendirilmemiş"))
+    }
+}
+

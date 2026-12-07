@@ -1,0 +1,6 @@
+{
+  "name": "Minik Adımlar",
+  "description": "Bebek gelişim, günlük bakım, beslenme, uyku, aşı takibi, anı defteri ve gelişim oyunları.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,394 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated parent or caregiver profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "relationRole": { "type": "string", "enum": ["ANNE", "BABA", "BAKICI", "DIGER"] },
+        "photoUrl": { "type": "string" },
+        "premiumActive": { "type": "boolean" },
+        "premiumPlan": { "type": "string", "enum": ["MONTHLY", "YEARLY"] },
+        "premiumActivatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "relationRole", "createdAt", "updatedAt"]
+    },
+    "BabyProfile": {
+      "title": "BabyProfile",
+      "description": "Baby profile shared across family members",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "inviteCode": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "gender": { "type": "string", "enum": ["KIZ", "ERKEK", "BELIRTILMEDI"] },
+        "birthDateMillis": { "type": "integer" },
+        "birthTimeText": { "type": "string" },
+        "birthWeightGrams": { "type": "integer" },
+        "birthHeightCm": { "type": "number" },
+        "birthHeadCm": { "type": "number" },
+        "premature": { "type": "boolean" },
+        "gestationalWeeks": { "type": "integer" },
+        "bloodType": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "memberUids", "inviteCode", "firstName", "lastName", "gender",
+        "birthDateMillis", "birthTimeText", "birthWeightGrams", "birthHeightCm",
+        "birthHeadCm", "premature", "gestationalWeeks", "createdAt", "updatedAt"
+      ]
+    },
+    "FamilyInvite": {
+      "title": "FamilyInvite",
+      "description": "Code-based family invite linking a spouse or caregiver to a baby",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "babyName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "invitedEmail": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["babyId", "babyName", "ownerId", "ownerName", "active", "createdAt", "updatedAt"]
+    },
+    "FeedingEntry": {
+      "title": "FeedingEntry",
+      "description": "Breastfeeding, bottle, or solid food feeding record",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "feedingType": { "type": "string", "enum": ["BREAST", "BOTTLE", "SOLID"] },
+        "side": { "type": "string", "enum": ["LEFT", "RIGHT", "BOTH", "NONE"] },
+        "leftMinutes": { "type": "integer" },
+        "rightMinutes": { "type": "integer" },
+        "amountMl": { "type": "integer" },
+        "formulaType": { "type": "string" },
+        "foodName": { "type": "string" },
+        "allergyReaction": { "type": "string" },
+        "reactionNotes": { "type": "string" },
+        "timestampMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "feedingType", "side",
+        "leftMinutes", "rightMinutes", "amountMl", "formulaType",
+        "foodName", "allergyReaction", "timestampMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "SleepEntry": {
+      "title": "SleepEntry",
+      "description": "Daytime nap and nighttime sleep log",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "sleepType": { "type": "string", "enum": ["DAY_NAP", "NIGHT"] },
+        "startMillis": { "type": "integer" },
+        "endMillis": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "quality": { "type": "string", "enum": ["PEACEFUL", "RESTLESS", "FREQUENT_WAKE"] },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "sleepType", "startMillis",
+        "endMillis", "durationMinutes", "quality", "active", "createdAt", "updatedAt"
+      ]
+    },
+    "DiaperEntry": {
+      "title": "DiaperEntry",
+      "description": "Diaper change and stool observation log",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "diaperType": { "type": "string", "enum": ["WET", "DIRTY", "BOTH", "DRY"] },
+        "stoolColor": { "type": "string" },
+        "stoolConsistency": { "type": "string" },
+        "rashObserved": { "type": "boolean" },
+        "timestampMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "diaperType", "stoolColor",
+        "stoolConsistency", "rashObserved", "timestampMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "GrowthEntry": {
+      "title": "GrowthEntry",
+      "description": "Weight, height, and head circumference measurement",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "weightKg": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "headCm": { "type": "number" },
+        "timestampMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "weightKg", "heightCm",
+        "headCm", "timestampMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "MilestoneEntry": {
+      "title": "MilestoneEntry",
+      "description": "Developmental milestone progress entry",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "milestoneKey": { "type": "string" },
+        "category": { "type": "string", "enum": ["MOTOR", "COGNITIVE", "LANGUAGE", "SOCIAL", "EMOTIONAL"] },
+        "title": { "type": "string" },
+        "targetMonth": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "completedMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "milestoneKey", "category",
+        "title", "targetMonth", "completed", "completedMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "HealthEntry": {
+      "title": "HealthEntry",
+      "description": "Vaccine, doctor appointment, medication, tooth, symptom, or health note",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "recordType": { "type": "string", "enum": ["VACCINE", "APPOINTMENT", "MEDICATION", "TOOTH", "SYMPTOM", "NOTE"] },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "doseOrDetail": { "type": "string" },
+        "status": { "type": "string", "enum": ["PLANNED", "COMPLETED", "CANCELLED"] },
+        "scheduledMillis": { "type": "integer" },
+        "completedMillis": { "type": "integer" },
+        "doctorName": { "type": "string" },
+        "clinicName": { "type": "string" },
+        "sourceInfo": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "recordType", "title", "subtitle",
+        "status", "scheduledMillis", "completedMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "MemoryEntry": {
+      "title": "MemoryEntry",
+      "description": "Digital memory journal entry with optional photo or video URI",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "title": { "type": "string" },
+        "milestoneTag": { "type": "string", "enum": ["FIRST_SMILE", "FIRST_WORD", "FIRST_STEP", "FIRST_TOOTH", "SPECIAL_DAY", "ALBUM"] },
+        "mediaType": { "type": "string", "enum": ["PHOTO", "VIDEO", "NOTE"] },
+        "mediaUri": { "type": "string" },
+        "note": { "type": "string" },
+        "timestampMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "title", "milestoneTag",
+        "mediaType", "note", "timestampMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "ReminderEntry": {
+      "title": "ReminderEntry",
+      "description": "Customizable care, vaccine, appointment, or daily tip reminder",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "category": { "type": "string", "enum": ["FEEDING", "SLEEP", "VACCINE", "APPOINTMENT", "MEDICATION", "DAILY_TIP", "SPECIAL_DAY"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "hourOfDay": { "type": "integer" },
+        "minuteOfHour": { "type": "integer" },
+        "repeatDaily": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "scheduledMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "category", "title", "message",
+        "hourOfDay", "minuteOfHour", "repeatDaily", "enabled", "scheduledMillis",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "MovementRecordEntry": {
+      "title": "MovementRecordEntry",
+      "description": "Text-only crawling and walking developmental milestone record",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "milestoneType": {
+          "type": "string",
+          "enum": [
+            "FOUR_POINT_STANCE",
+            "FIRST_FORWARD_CRAWL",
+            "PULL_TO_STAND",
+            "CRUISE_FURNITURE",
+            "STAND_UNSUPPORTED",
+            "FIRST_INDEPENDENT_STEP",
+            "INDEPENDENT_WALKING"
+          ]
+        },
+        "achievedDateMillis": { "type": "integer" },
+        "parentNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "milestoneType",
+        "achievedDateMillis", "parentNote", "createdAt", "updatedAt"
+      ]
+    },
+    "MovementCompletionEntry": {
+      "title": "MovementCompletionEntry",
+      "description": "Daily movement game completion marker for crawling and walking module",
+      "type": "object",
+      "properties": {
+        "babyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "activityId": { "type": "string" },
+        "activityTitle": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "completedMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "babyId", "userId", "memberUids", "activityId",
+        "activityTitle", "dateKey", "completedMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "PhysioQuestionEntry": {
+      "title": "PhysioQuestionEntry",
+      "description": "Premium pediatric physiotherapist consultation question submitted by a parent",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "parentName": { "type": "string" },
+        "babyId": { "type": "string" },
+        "babyName": { "type": "string" },
+        "babyAgeMonths": { "type": "integer" },
+        "topic": {
+          "type": "string",
+          "enum": ["CRAWLING", "WALKING", "POSTURE_BALANCE", "MUSCLE_TONE", "PREMATURE_MOVEMENT", "GENERAL"]
+        },
+        "questionText": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ANSWERED"] },
+        "answerText": { "type": "string" },
+        "answeredBy": { "type": "string" },
+        "answeredAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "babyId", "babyName", "babyAgeMonths",
+        "topic", "questionText", "status", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Parent user profile and premium membership status"
+    },
+    "/users/{userId}/physio_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/PhysioQuestionEntry" },
+      "description": "Premium-only pediatric physiotherapist Q&A entries owned by the parent"
+    },
+    "/babies/{babyId}": {
+      "schema": { "$ref": "#/entities/BabyProfile" },
+      "description": "Baby profiles shared by family members"
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/FamilyInvite" },
+      "description": "Family invitation lookup documents"
+    },
+    "/babies/{babyId}/feedings/{entryId}": {
+      "schema": { "$ref": "#/entities/FeedingEntry" },
+      "description": "Baby feeding records"
+    },
+    "/babies/{babyId}/sleeps/{entryId}": {
+      "schema": { "$ref": "#/entities/SleepEntry" },
+      "description": "Baby sleep records"
+    },
+    "/babies/{babyId}/diapers/{entryId}": {
+      "schema": { "$ref": "#/entities/DiaperEntry" },
+      "description": "Baby diaper records"
+    },
+    "/babies/{babyId}/growths/{entryId}": {
+      "schema": { "$ref": "#/entities/GrowthEntry" },
+      "description": "Baby growth measurements"
+    },
+    "/babies/{babyId}/milestones/{entryId}": {
+      "schema": { "$ref": "#/entities/MilestoneEntry" },
+      "description": "Baby developmental milestone completions"
+    },
+    "/babies/{babyId}/healths/{entryId}": {
+      "schema": { "$ref": "#/entities/HealthEntry" },
+      "description": "Baby health, vaccines, appointments, and symptom records"
+    },
+    "/babies/{babyId}/memories/{entryId}": {
+      "schema": { "$ref": "#/entities/MemoryEntry" },
+      "description": "Baby digital memory book entries"
+    },
+    "/babies/{babyId}/reminders/{entryId}": {
+      "schema": { "$ref": "#/entities/ReminderEntry" },
+      "description": "Baby customizable reminders"
+    },
+    "/babies/{babyId}/movement_records/{entryId}": {
+      "schema": { "$ref": "#/entities/MovementRecordEntry" },
+      "description": "Text-only crawling and walking milestone records"
+    },
+    "/babies/{babyId}/movement_completions/{entryId}": {
+      "schema": { "$ref": "#/entities/MovementCompletionEntry" },
+      "description": "Daily crawling and walking game completion records"
+    }
+  }
+}
