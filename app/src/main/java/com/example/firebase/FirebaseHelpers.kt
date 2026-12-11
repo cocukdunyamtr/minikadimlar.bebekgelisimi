@@ -24,6 +24,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
@@ -60,8 +61,7 @@ fun handleFirestoreError(exception: Throwable, operationType: OperationType, pat
         ?: causes.firstOrNull { it !is CancellationException }
         ?: exception
 
-    val auth = Firebase.auth
-    val currentUser = auth.currentUser
+    val currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
 
     val providerInfoList = currentUser?.providerData?.map { provider ->
         JSONObject().apply {
@@ -102,6 +102,20 @@ internal tailrec fun Context.unwrapActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.unwrapActivity()
     else -> null
+}
+
+fun ensureFirebaseInitialized(context: Context): Boolean {
+    val appContext = context.applicationContext
+    return try {
+        if (FirebaseApp.getApps(appContext).isNotEmpty()) {
+            true
+        } else {
+            FirebaseApp.initializeApp(appContext) != null
+        }
+    } catch (e: Exception) {
+        Log.e("FirebaseInit", "FirebaseApp initialization failed", e)
+        false
+    }
 }
 
 private fun resolveWebClientId(context: Context): String? {

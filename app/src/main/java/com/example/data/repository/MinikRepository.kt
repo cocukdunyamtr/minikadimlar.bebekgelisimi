@@ -35,9 +35,14 @@ class MinikRepository(
     private val auth: FirebaseAuth = Firebase.auth
 ) {
     constructor(context: Context) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
+        db = run {
+            val dbId = context.applicationContext.getString(R.string.firestore_database_id).trim()
+            if (dbId.isNotEmpty()) {
+                FirebaseFirestore.getInstance(dbId)
+            } else {
+                FirebaseFirestore.getInstance()
+            }
+        },
         localDb = AppDatabase.getInstance(context.applicationContext)
     )
 

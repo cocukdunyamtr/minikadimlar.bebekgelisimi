@@ -314,5 +314,46 @@ class ExampleUnitTest {
         )
         assertTrue(notAuthorizedMsg.contains("yetkilendirilmemiş"))
     }
+
+    @Test
+    fun `bundled fonts and image assets are valid and safely sized`() {
+        val resDir = listOf(
+            java.io.File("src/main/res"),
+            java.io.File("app/src/main/res")
+        ).firstOrNull { it.exists() && it.isDirectory }
+        assertNotNull("src/main/res directory should exist", resDir)
+
+        val fontFiles = java.io.File(resDir!!, "font").listFiles()?.toList().orEmpty()
+        assertTrue("Expected bundled .ttf font files", fontFiles.isNotEmpty())
+        fontFiles.forEach { fontFile ->
+            assertTrue("Font ${fontFile.name} should be non-empty", fontFile.length() > 1024L)
+            val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, fontFile)
+            assertNotNull("Font ${fontFile.name} must parse cleanly", font)
+        }
+
+        val drawableImages = java.io.File(resDir, "drawable")
+            .listFiles { f -> f.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp") }
+            ?.toList()
+            .orEmpty()
+        assertTrue("Expected drawable bitmap assets", drawableImages.isNotEmpty())
+        drawableImages.forEach { imgFile ->
+            assertTrue("Image ${imgFile.name} should be non-empty", imgFile.length() > 100L)
+            val decoded = javax.imageio.ImageIO.read(imgFile)
+            assertNotNull("Image ${imgFile.name} must decode cleanly", decoded)
+            assertTrue(
+                "Image ${imgFile.name} dimensions (${decoded!!.width}x${decoded.height}) must not exceed 2560px",
+                decoded.width in 1..2560 && decoded.height in 1..2560
+            )
+        }
+
+        resDir.listFiles { f -> f.isDirectory && f.name.startsWith("mipmap-") && !f.name.contains("anydpi") }
+            ?.forEach { mipmapDir ->
+                mipmapDir.listFiles { f -> f.extension.lowercase() == "png" }?.forEach { pngFile ->
+                    val decoded = javax.imageio.ImageIO.read(pngFile)
+                    assertNotNull("Mipmap ${mipmapDir.name}/${pngFile.name} must decode cleanly", decoded)
+                }
+            }
+    }
 }
+
 

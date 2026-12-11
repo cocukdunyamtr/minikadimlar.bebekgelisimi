@@ -37,6 +37,7 @@ import com.example.data.repository.MinikRepository
 import com.example.domain.BabyProfile
 import com.example.domain.PhysioQuestionStatus
 import com.example.domain.SleepType
+import com.example.firebase.ensureFirebaseInitialized
 import com.example.firebase.signOut
 import com.example.firebase.unwrapActivity
 import com.example.notifications.ReminderScheduler
@@ -76,7 +77,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ReminderScheduler.ensureChannel(this)
+        runCatching { ReminderScheduler.ensureChannel(this) }
         pendingNavRoute.value = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
         enableEdgeToEdge()
 
@@ -87,73 +88,25 @@ class MainActivity : ComponentActivity() {
             val darkModeEnabled by prefs.darkModeEnabled.collectAsStateWithLifecycle(initialValue = false)
             val useDarkTheme = if (followSystemTheme) isSystemInDarkTheme() else darkModeEnabled
             val requestedRoute by pendingNavRoute.collectAsStateWithLifecycle()
+            val isFirebaseReady = remember(context) { ensureFirebaseInitialized(context) }
 
             MinikAdimlarTheme(darkTheme = useDarkTheme) {
-
-                var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-                DisposableEffect(Unit) {
-                    val listener = FirebaseAuth.AuthStateListener { auth ->
-                        currentUser = auth.currentUser
-                    }
-                    Firebase.auth.addAuthStateListener(listener)
-                    currentUser = Firebase.auth.currentUser
-                    onDispose {
-                        Firebase.auth.removeAuthStateListener(listener)
-                    }
-                }
-                var activeTab by remember { mutableStateOf(PrimaryTab.HOME) }
-                var secondaryRoute by remember { mutableStateOf(SecondaryRoute.NONE) }
-
-                LaunchedEffect(currentUser?.uid) {
-                    activeTab = PrimaryTab.HOME
-                    secondaryRoute = SecondaryRoute.NONE
-                }
-
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val user = currentUser
-                    if (user == null) {
-                        AuthScreen(
-                            onAuthSuccess = {
-                                currentUser = Firebase.auth.currentUser
-                            }
-                        )
+                    if (!isFirebaseReady) {
+                        FirebaseConfigMissingScreen()
                     } else {
-                        key(user.uid) {
-                            val repository = remember { MinikRepository(context) }
-                            val vm: MainViewModel = viewModel(
-                                key = user.uid,
-                                factory = viewModelFactory {
-                                    initializer {
-                                        MainViewModel(
-                                            appContext = context,
-                                            repository = repository,
-                                            prefs = prefs,
-                                            currentUserId = user.uid,
-                                            initialDisplayName = user.displayName.orEmpty().ifBlank { "Ebeveyn" },
-                                            initialEmail = user.email.orEmpty(),
-                                            initialPhotoUrl = user.photoUrl?.toString()
-                                        )
-                                    }
-                                }
-                            )
-                            MinikAdimlarAppScaffold(
-                                viewModel = vm,
-                                prefs = prefs,
-                                userEmail = user.email.orEmpty(),
-                                followSystemTheme = followSystemTheme,
-                                darkModeEnabled = darkModeEnabled,
-                                isDarkTheme = useDarkTheme,
-                                activeTab = activeTab,
-                                onSelectPrimaryTab = { activeTab = it },
-                                secondaryRoute = secondaryRoute,
-                                onSelectSecondaryRoute = { secondaryRoute = it },
-                                requestedRoute = requestedRoute,
-                                onConsumeRequestedRoute = { pendingNavRoute.value = null }
-                            )
-                        }
+                        AuthenticatedAppRoot(
+                            context = context,
+                            prefs = prefs,
+                            followSystemTheme = followSystemTheme,
+                            darkModeEnabled = darkModeEnabled,
+                            isDarkTheme = useDarkTheme,
+                            requestedRoute = requestedRoute,
+                            onConsumeRequestedRoute = { pendingNavRoute.value = null }
+                        )
                     }
                 }
             }
@@ -165,6 +118,119 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         intent.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)?.let { route ->
             pendingNavRoute.value = route
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedAppRoot(
+    context: android.content.Context,
+    prefs: UserPreferences,
+    followSystemTheme: Boolean,
+    darkModeEnabled: Boolean,
+    isDarkTheme: Boolean,
+    requestedRoute: String?,
+    onConsumeRequestedRoute: () -> Unit
+) {
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        currentUser = Firebase.auth.currentUser
+        onDispose {
+            Firebase.auth.removeAuthStateListener(listener)
+        }
+    }
+    var activeTab by remember { mutableStateOf(PrimaryTab.HOME) }
+    var secondaryRoute by remember { mutableStateOf(SecondaryRoute.NONE) }
+
+    LaunchedEffect(currentUser?.uid) {
+        activeTab = PrimaryTab.HOME
+        secondaryRoute = SecondaryRoute.NONE
+    }
+
+    val user = currentUser
+    if (user == null) {
+        AuthScreen(
+            onAuthSuccess = {
+                currentUser = Firebase.auth.currentUser
+            }
+        )
+    } else {
+        key(user.uid) {
+            val repository = remember { MinikRepository(context) }
+            val vm: MainViewModel = viewModel(
+                key = user.uid,
+                factory = viewModelFactory {
+                    initializer {
+                        MainViewModel(
+                            appContext = context,
+                            repository = repository,
+                            prefs = prefs,
+                            currentUserId = user.uid,
+                            initialDisplayName = user.displayName.orEmpty().ifBlank { "Ebeveyn" },
+                            initialEmail = user.email.orEmpty(),
+                            initialPhotoUrl = user.photoUrl?.toString()
+                        )
+                    }
+                }
+            )
+            MinikAdimlarAppScaffold(
+                viewModel = vm,
+                prefs = prefs,
+                userEmail = user.email.orEmpty(),
+                followSystemTheme = followSystemTheme,
+                darkModeEnabled = darkModeEnabled,
+                isDarkTheme = isDarkTheme,
+                activeTab = activeTab,
+                onSelectPrimaryTab = { activeTab = it },
+                secondaryRoute = secondaryRoute,
+                onSelectSecondaryRoute = { secondaryRoute = it },
+                requestedRoute = requestedRoute,
+                onConsumeRequestedRoute = onConsumeRequestedRoute
+            )
+        }
+    }
+}
+
+@Composable
+private fun FirebaseConfigMissingScreen() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        ElevatedCard(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .testTag("firebase_config_missing_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WarningAmber,
+                    contentDescription = "Yapılandırma eksik",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(44.dp)
+                )
+                Text(
+                    text = "Uygulama Yapılandırması Eksik",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = "Bu derleme paketinde Firebase yapılandırma dosyası (google-services.json) eksik olduğu için oturum ve bulut servisleri başlatılamadı. Lütfen app/google-services.json dosyasını GitHub deposuna ekleyip yeni bir sürüm derleyin.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
