@@ -41,9 +41,12 @@ import com.example.firebase.ensureFirebaseInitialized
 import com.example.firebase.signOut
 import com.example.firebase.unwrapActivity
 import com.example.notifications.ReminderScheduler
+import com.example.ui.components.OrbitClockMath
 import com.example.ui.screens.*
 import com.example.ui.theme.MinikAdimlarTheme
 import com.example.ui.viewmodel.MainViewModel
+import java.util.Calendar
+import kotlinx.coroutines.delay
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -86,7 +89,21 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { UserPreferences(context) }
             val followSystemTheme by prefs.followSystemTheme.collectAsStateWithLifecycle(initialValue = true)
             val darkModeEnabled by prefs.darkModeEnabled.collectAsStateWithLifecycle(initialValue = false)
-            val useDarkTheme = if (followSystemTheme) isSystemInDarkTheme() else darkModeEnabled
+            val autoWhisperMode by prefs.autoWhisperMode.collectAsStateWithLifecycle(initialValue = false)
+            var currentHour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+            LaunchedEffect(autoWhisperMode) {
+                if (autoWhisperMode) {
+                    while (true) {
+                        currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                        delay(60_000L)
+                    }
+                }
+            }
+            val useDarkTheme = when {
+                autoWhisperMode && OrbitClockMath.isWhisperHoursNow(currentHour) -> true
+                followSystemTheme -> isSystemInDarkTheme()
+                else -> darkModeEnabled
+            }
             val requestedRoute by pendingNavRoute.collectAsStateWithLifecycle()
             val isFirebaseReady = remember(context) { ensureFirebaseInitialized(context) }
 
@@ -103,6 +120,7 @@ class MainActivity : ComponentActivity() {
                             prefs = prefs,
                             followSystemTheme = followSystemTheme,
                             darkModeEnabled = darkModeEnabled,
+                            autoWhisperMode = autoWhisperMode,
                             isDarkTheme = useDarkTheme,
                             requestedRoute = requestedRoute,
                             onConsumeRequestedRoute = { pendingNavRoute.value = null }
@@ -128,6 +146,7 @@ private fun AuthenticatedAppRoot(
     prefs: UserPreferences,
     followSystemTheme: Boolean,
     darkModeEnabled: Boolean,
+    autoWhisperMode: Boolean,
     isDarkTheme: Boolean,
     requestedRoute: String?,
     onConsumeRequestedRoute: () -> Unit
@@ -183,6 +202,7 @@ private fun AuthenticatedAppRoot(
                 userEmail = user.email.orEmpty(),
                 followSystemTheme = followSystemTheme,
                 darkModeEnabled = darkModeEnabled,
+                autoWhisperMode = autoWhisperMode,
                 isDarkTheme = isDarkTheme,
                 activeTab = activeTab,
                 onSelectPrimaryTab = { activeTab = it },
@@ -243,6 +263,7 @@ private fun MinikAdimlarAppScaffold(
     userEmail: String,
     followSystemTheme: Boolean,
     darkModeEnabled: Boolean,
+    autoWhisperMode: Boolean,
     isDarkTheme: Boolean,
     activeTab: PrimaryTab,
     onSelectPrimaryTab: (PrimaryTab) -> Unit,
@@ -391,15 +412,31 @@ private fun MinikAdimlarAppScaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (!isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
-                    NavigationBar {
-                        PrimaryTab.entries.forEach { tab ->
-                            NavigationBarItem(
-                                selected = activeTab == tab,
-                                onClick = { onSelectPrimaryTab(tab) },
-                                icon = { Icon(tab.icon, contentDescription = tab.labelTr) },
-                                label = { Text(tab.labelTr, maxLines = 1) },
-                                modifier = Modifier.testTag(tab.testTagName)
-                            )
+                    Column {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                        )
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp
+                        ) {
+                            PrimaryTab.entries.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = activeTab == tab,
+                                    onClick = { onSelectPrimaryTab(tab) },
+                                    icon = { Icon(tab.icon, contentDescription = tab.labelTr) },
+                                    label = { Text(tab.labelTr, maxLines = 1) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.testTag(tab.testTagName)
+                                )
+                            }
                         }
                     }
                 }
@@ -412,6 +449,7 @@ private fun MinikAdimlarAppScaffold(
             ) {
                 if (isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
                     NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxHeight(),
                         header = {
                             Icon(
@@ -428,6 +466,13 @@ private fun MinikAdimlarAppScaffold(
                                 onClick = { onSelectPrimaryTab(tab) },
                                 icon = { Icon(tab.icon, contentDescription = tab.labelTr) },
                                 label = { Text(tab.labelTr) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
                                 modifier = Modifier.testTag(tab.testTagName)
                             )
                         }
@@ -507,6 +552,7 @@ private fun MinikAdimlarAppScaffold(
                                     reminders = reminders,
                                     followSystemTheme = followSystemTheme,
                                     darkModeEnabled = darkModeEnabled,
+                                    autoWhisperMode = autoWhisperMode,
                                     isSyncing = isSyncing,
                                     isDeletingAccount = isDeletingAccount,
                                     isPremium = isPremium,
@@ -523,9 +569,18 @@ private fun MinikAdimlarAppScaffold(
                                         viewModel.postMessage(
                                             when {
                                                 followSys -> "Sistem teması etkinleştirildi."
-                                                dark -> "Koyu tema seçildi."
-                                                else -> "Açık tema seçildi."
+                                                dark -> "Fısıltı (gece) modu seçildi."
+                                                else -> "Gündüz teması seçildi."
                                             }
+                                        )
+                                    },
+                                    onToggleAutoWhisper = { enabled ->
+                                        scope.launch {
+                                            prefs.setAutoWhisperMode(enabled)
+                                        }
+                                        viewModel.postMessage(
+                                            if (enabled) "Otomatik Gece Fısıltı Modu (22:00–06:00) açıldı."
+                                            else "Otomatik Gece Fısıltı Modu kapatıldı."
                                         )
                                     },
                                     onCreateInvite = viewModel::createFamilyInvite,
@@ -601,10 +656,13 @@ private fun MinikAdimlarAppScaffold(
                                         onToggleTheme = {
                                             val nextDark = !isDarkTheme
                                             scope.launch {
+                                                if (!nextDark && autoWhisperMode) {
+                                                    prefs.setAutoWhisperMode(false)
+                                                }
                                                 prefs.setThemePreference(followSystem = false, darkEnabled = nextDark)
                                             }
                                             viewModel.postMessage(
-                                                if (nextDark) "Koyu tema etkinleştirildi." else "Açık tema etkinleştirildi."
+                                                if (nextDark) "Fısıltı (gece) modu etkinleştirildi." else "Gündüz teması etkinleştirildi."
                                             )
                                         },
                                         onSelectBaby = viewModel::selectBaby,
@@ -637,6 +695,12 @@ private fun MinikAdimlarAppScaffold(
                                                 com.example.domain.SleepQuality.PEACEFUL,
                                                 null
                                             )
+                                        },
+                                        onQuickRepeatLastFeed = {
+                                            if (!viewModel.repeatLastFeeding()) {
+                                                careTabIndex = 0
+                                                onSelectPrimaryTab(PrimaryTab.CARE)
+                                            }
                                         }
                                     )
 

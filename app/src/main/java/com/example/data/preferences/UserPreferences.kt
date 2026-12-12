@@ -17,6 +17,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class UserPreferences(private val context: Context) {
     private val darkModeKey = booleanPreferencesKey("dark_mode_enabled")
     private val followSystemThemeKey = booleanPreferencesKey("follow_system_theme")
+    private val autoWhisperModeKey = booleanPreferencesKey("auto_whisper_mode")
     private val selectedBabyIdKey = stringPreferencesKey("selected_baby_id")
 
     val followSystemTheme: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -27,6 +28,10 @@ class UserPreferences(private val context: Context) {
         prefs[darkModeKey] ?: false
     }
 
+    val autoWhisperMode: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[autoWhisperModeKey] ?: false
+    }
+
     val selectedBabyId: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[selectedBabyIdKey]
     }
@@ -35,6 +40,12 @@ class UserPreferences(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[followSystemThemeKey] = followSystem
             prefs[darkModeKey] = darkEnabled
+        }
+    }
+
+    suspend fun setAutoWhisperMode(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[autoWhisperModeKey] = enabled
         }
     }
 

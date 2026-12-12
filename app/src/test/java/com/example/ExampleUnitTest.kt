@@ -1,8 +1,11 @@
 package com.example
 
+import com.example.data.local.DiaperEntity
+import com.example.data.local.FeedingEntity
 import com.example.data.local.MovementActivityCompletionEntity
 import com.example.data.local.MovementRecordEntity
 import com.example.data.local.PhysioQuestionEntity
+import com.example.data.local.SleepEntity
 import com.example.domain.ActivityCatalog
 import com.example.domain.AdminConfig
 import com.example.domain.BabyGender
@@ -25,6 +28,8 @@ import com.example.domain.ReminderCategory
 import com.example.domain.RoadmapStageStatus
 import com.example.domain.UserProfile
 import com.example.domain.WhoGrowthStandards
+import com.example.ui.components.OrbitClockMath
+import com.example.ui.components.OrbitMarkerKind
 import com.example.ui.components.StepActionAnimation
 import com.example.ui.components.StepVisualCatalog
 import org.junit.Assert.*
@@ -289,6 +294,8 @@ class ExampleUnitTest {
 
     @Test
     fun `google auth diagnostics detects technical cancellations and formats errors cleanly`() {
+        assertFalse(com.example.firebase.GoogleAuthDiagnostics.hasTechnicalErrorMessage("Activity is cancelled by the user."))
+        assertTrue(com.example.firebase.GoogleAuthDiagnostics.hasTechnicalErrorMessage("[28444] Developer console is not set up correctly"))
         assertTrue(com.example.firebase.GoogleAuthDiagnostics.isLikelyTechnicalCancellation("Activity is cancelled by the user.", 120L))
         assertTrue(com.example.firebase.GoogleAuthDiagnostics.isLikelyTechnicalCancellation("[28444] Developer console is not set up correctly", 2500L))
         assertTrue(com.example.firebase.GoogleAuthDiagnostics.isLikelyTechnicalCancellation("Caller has been temporarily blocked due to cool-off", 2500L))
@@ -313,6 +320,12 @@ class ExampleUnitTest {
             "ERROR_APP_NOT_AUTHORIZED"
         )
         assertTrue(notAuthorizedMsg.contains("yetkilendirilmemiş"))
+        val invalidCertMsg = com.example.firebase.GoogleAuthDiagnostics.formatFirebaseAuthErrorCode(
+            "ERROR_INVALID_CERT_HASH",
+            "AA:BB:CC"
+        )
+        assertTrue(invalidCertMsg.contains("SHA-1"))
+        assertTrue(invalidCertMsg.contains("AA:BB:CC"))
     }
 
     @Test
@@ -354,6 +367,106 @@ class ExampleUnitTest {
                 }
             }
     }
+
+    @Test
+    fun `orbit clock computes 24h angles, clips overnight sleeps, markers, wake window, and whisper hours`() {
+        assertEquals(-90f, OrbitClockMath.angleForMinute(0f), 0.01f)
+        assertEquals(0f, OrbitClockMath.angleForMinute(360f), 0.01f)
+        assertEquals(90f, OrbitClockMath.angleForMinute(720f), 0.01f)
+        assertEquals(180f, OrbitClockMath.angleForMinute(1080f), 0.01f)
+
+        assertTrue(OrbitClockMath.isWhisperHoursNow(22))
+        assertTrue(OrbitClockMath.isWhisperHoursNow(2))
+        assertTrue(OrbitClockMath.isWhisperHoursNow(5))
+        assertFalse(OrbitClockMath.isWhisperHoursNow(6))
+        assertFalse(OrbitClockMath.isWhisperHoursNow(14))
+        assertFalse(OrbitClockMath.isWhisperHoursNow(21))
+
+        val dayStart = 1_750_000_000_000L
+        val dayEnd = dayStart + TimeUnit.DAYS.toMillis(1)
+        val nowMillis = dayStart + TimeUnit.HOURS.toMillis(10)
+
+        val overnightSleep = SleepEntity(
+            id = "s_overnight",
+            babyId = "b1",
+            userId = "u1",
+            memberUidsCsv = "u1",
+            sleepType = "NIGHT_SLEEP",
+            startMillis = dayStart - TimeUnit.HOURS.toMillis(2), // 22:00 yesterday
+            endMillis = dayStart + TimeUnit.HOURS.toMillis(6),   // 06:00 today
+            durationMinutes = 480L,
+            quality = "PEACEFUL",
+            active = false,
+            notes = null,
+            createdAtMillis = dayStart,
+            updatedAtMillis = dayStart
+        )
+        val segments = OrbitClockMath.computeSleepSegments(
+            sleeps = listOf(overnightSleep),
+            dayStartMillis = dayStart,
+            dayEndMillis = dayEnd,
+            nowMillis = nowMillis,
+            isToday = true
+        )
+        assertEquals(1, segments.size)
+        assertEquals(-90f, segments[0].startAngleDeg, 0.1f)
+        assertEquals(90f, segments[0].sweepAngleDeg, 0.1f)
+        assertEquals(360L, segments[0].durationMinutes)
+
+        val feed = FeedingEntity(
+            id = "f1",
+            babyId = "b1",
+            userId = "u1",
+            memberUidsCsv = "u1",
+            feedingType = "BOTTLE",
+            side = "NONE",
+            leftMinutes = 0L,
+            rightMinutes = 0L,
+            amountMl = 120L,
+            formulaType = "Anne Sütü",
+            foodName = "",
+            allergyReaction = "",
+            reactionNotes = null,
+            timestampMillis = dayStart + TimeUnit.HOURS.toMillis(9), // 09:00
+            notes = null,
+            createdAtMillis = dayStart,
+            updatedAtMillis = dayStart
+        )
+        val diaper = DiaperEntity(
+            id = "d1",
+            babyId = "b1",
+            userId = "u1",
+            memberUidsCsv = "u1",
+            diaperType = "WET",
+            stoolColor = "",
+            stoolConsistency = "",
+            rashObserved = false,
+            timestampMillis = dayStart + TimeUnit.HOURS.toMillis(9) + TimeUnit.MINUTES.toMillis(30),
+            notes = null,
+            createdAtMillis = dayStart,
+            updatedAtMillis = dayStart
+        )
+
+        val markers = OrbitClockMath.computeMarkerEvents(listOf(feed), listOf(diaper), dayStart, dayEnd)
+        assertEquals(2, markers.size)
+        assertEquals(OrbitMarkerKind.FEED, markers[0].kind)
+        assertEquals(45f, markers[0].angleDeg, 0.1f)
+        assertEquals(OrbitMarkerKind.DIAPER, markers[1].kind)
+
+        val wakeStatus = OrbitClockMath.computeCenterStatus(
+            sleeps = listOf(overnightSleep),
+            feedings = listOf(feed),
+            diapers = listOf(diaper),
+            dayOffset = 0,
+            daySleepMinutes = 360L,
+            nowMillis = nowMillis
+        )
+        assertFalse(wakeStatus.isActiveSleep)
+        assertEquals("UYANIKLIK", wakeStatus.eyebrowLabel)
+        assertEquals("4s 0d", wakeStatus.primaryValue)
+        assertTrue(wakeStatus.secondaryCaption.contains("1 sa önce"))
+    }
 }
+
 
 

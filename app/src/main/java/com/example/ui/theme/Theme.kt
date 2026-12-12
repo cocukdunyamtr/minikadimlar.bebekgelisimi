@@ -29,13 +29,14 @@ private val MinikLightColorScheme = lightColorScheme(
     surfaceVariant = WarmLinenSurfaceVariant,
     onSurfaceVariant = WarmTextSecondary,
     outline = WarmOutline,
+    outlineVariant = WarmOutline.copy(alpha = 0.65f),
     error = SoftCoralError,
     onError = MintOnPrimary,
     errorContainer = SoftCoralErrorContainer,
     onErrorContainer = PowderRoseOnTertiaryContainer
 )
 
-private val MinikDarkColorScheme = darkColorScheme(
+private val MinikWhisperDarkColorScheme = darkColorScheme(
     primary = MintDarkPrimary,
     onPrimary = MintDarkOnPrimary,
     primaryContainer = MintDarkContainer,
@@ -55,6 +56,7 @@ private val MinikDarkColorScheme = darkColorScheme(
     surfaceVariant = NightSurfaceVariant,
     onSurfaceVariant = NightTextSecondary,
     outline = NightOutline,
+    outlineVariant = NightOutline.copy(alpha = 0.7f),
     error = NightError,
     onError = RoseDarkOnTertiary,
     errorContainer = NightErrorContainer,
@@ -64,7 +66,7 @@ private val MinikDarkColorScheme = darkColorScheme(
 val MinikShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
+    medium = RoundedCornerShape(22.dp),
     large = RoundedCornerShape(26.dp),
     extraLarge = RoundedCornerShape(32.dp)
 )
@@ -74,7 +76,7 @@ fun MinikAdimlarTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) MinikDarkColorScheme else MinikLightColorScheme
+    val colorScheme = if (darkTheme) MinikWhisperDarkColorScheme else MinikLightColorScheme
     MaterialTheme(
         colorScheme = colorScheme,
         typography = MinikTypography,

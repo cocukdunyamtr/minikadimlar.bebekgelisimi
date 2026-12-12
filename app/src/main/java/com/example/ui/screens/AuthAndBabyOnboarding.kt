@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -79,15 +80,16 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 520.dp)
+                    .widthIn(max = 500.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    tonalElevation = 2.dp,
+                    shape = RoundedCornerShape(30.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Image(
@@ -95,7 +97,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         contentDescription = "Minik Adımlar hoş geldiniz illüstrasyonu",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(180.dp),
+                            .height(176.dp),
                         contentScale = ContentScale.Crop
                     )
                 }
@@ -105,11 +107,11 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "Bebek Gelişim ve Bakım Takibi",
+                            text = "Sakin Bebek Takibi • 24s Yörünge",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
@@ -122,26 +124,27 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Beslenme, uyku, bez, WHO büyüme eğrileri, Ulusal Aşı Takvimi, anı defteri ve gelişim oyunları tek yerde.",
+                        text = "Beslenme, uyku, bez, WHO büyüme eğrileri, Ulusal Aşı Takvimi, anı defteri ve gelişim oyunları tek sakin alanda.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
 
-                ElevatedCard(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f))
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        FeatureRow(Icons.Rounded.Schedule, "24 saatlik yörünge halkasıyla tek bakışta günlük ritim")
                         FeatureRow(Icons.Rounded.FamilyRestroom, "Anne ve baba için ortak bulut eşitleme")
                         FeatureRow(Icons.Rounded.Insights, "WHO persentil grafikleri ve düzeltilmiş yaş")
-                        FeatureRow(Icons.Rounded.Vaccines, "T.C. Sağlık Bakanlığı Aşı Takvimi")
-                        FeatureRow(Icons.Rounded.Toys, "0–24 ay gelişim oyunları ve Gelişim Basamakları rehberi")
+                        FeatureRow(Icons.Rounded.Vaccines, "T.C. Sağlık Bakanlığı Aşı Takvimi ve 250 oyun")
                     }
                 }
 
@@ -205,7 +208,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         .fillMaxWidth()
                         .height(56.dp)
                         .testTag("google_sign_in_button"),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(50)
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
@@ -249,7 +252,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                             .fillMaxWidth()
                             .height(50.dp)
                             .testTag("google_browser_sign_in_button"),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(50)
                     ) {
                         Icon(Icons.Rounded.Public, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -313,13 +316,13 @@ private fun FeatureRow(icon: androidx.compose.ui.graphics.vector.ImageVector, te
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(18.dp)
             )
         }

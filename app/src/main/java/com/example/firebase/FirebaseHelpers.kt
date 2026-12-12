@@ -4,8 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.MutableContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import java.security.MessageDigest
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -139,9 +142,8 @@ private fun buildGoogleOAuthProvider(): OAuthProvider =
 internal object GoogleAuthDiagnostics {
     private const val INSTANT_CANCEL_THRESHOLD_MS = 450L
 
-    fun isLikelyTechnicalCancellation(rawMessage: String?, elapsedMs: Long): Boolean {
+    fun hasTechnicalErrorMessage(rawMessage: String?): Boolean {
         val msg = rawMessage.orEmpty().lowercase()
-        if (elapsedMs in 0L until INSTANT_CANCEL_THRESHOLD_MS) return true
         return msg.contains("28444") ||
             msg.contains("developer") ||
             msg.contains("caller") ||
@@ -153,9 +155,36 @@ internal object GoogleAuthDiagnostics {
             msg.contains("network")
     }
 
-    fun formatAuthErrorMessage(error: Throwable): String {
+    fun isLikelyTechnicalCancellation(rawMessage: String?, elapsedMs: Long): Boolean {
+        if (elapsedMs in 0L until INSTANT_CANCEL_THRESHOLD_MS) return true
+        return hasTechnicalErrorMessage(rawMessage)
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun getRuntimeSigningSha1(context: Context?): String? {
+        if (context == null) return null
+        return try {
+            val pm = context.packageManager
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val signingInfo = info.signingInfo ?: return null
+                if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners else signingInfo.signingCertificateHistory
+            } else {
+                val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+                info.signatures
+            }
+            val certBytes = signatures?.firstOrNull()?.toByteArray() ?: return null
+            val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+            digest.joinToString(":") { "%02X".format(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun formatAuthErrorMessage(error: Throwable, context: Context? = null): String {
         val raw = error.message.orEmpty()
         val lower = raw.lowercase()
+        val runtimeSha1 = getRuntimeSigningSha1(context)
         return when (error) {
             is NoCredentialException ->
                 "Bu cihazda kullanılabilecek bir Google hesabı bulunamadı veya Google ile Oturum Açma istemleri kapalı. Aşağıdaki tarayıcı ile giriş seçeneğini kullanabilirsiniz."
@@ -171,10 +200,11 @@ internal object GoogleAuthDiagnostics {
                 "Google kimlik doğrulama belirteci okunamadı. Lütfen tekrar deneyin."
             is FirebaseNetworkException ->
                 "İnternet bağlantısı kurulamadı. Bağlantınızı kontrol edip tekrar deneyin."
-            is FirebaseAuthException -> formatFirebaseAuthErrorCode(error.errorCode)
+            is FirebaseAuthException -> formatFirebaseAuthErrorCode(error.errorCode, runtimeSha1)
             is GetCredentialException -> {
                 if (lower.contains("28444") || lower.contains("developer") || lower.contains("10")) {
-                    "Google Play Hizmetleri bu uygulamanın imzasını (SHA-1/SHA-256) veya OAuth yapılandırmasını doğrulayamadı. Tarayıcı ile giriş seçeneğini deneyebilirsiniz."
+                    val shaHint = if (runtimeSha1 != null) " (Cihaz SHA-1: $runtimeSha1)" else ""
+                    "Google Play Hizmetleri bu uygulamanın imzasını (SHA-1/SHA-256) veya OAuth yapılandırmasını doğrulayamadı$shaHint. Tarayıcı ile giriş seçeneğini deneyebilirsiniz."
                 } else {
                     "Google ile giriş başlatılamadı (${error.type}): ${error.localizedMessage ?: raw.ifBlank { "Bilinmeyen hata" }}"
                 }
@@ -183,21 +213,26 @@ internal object GoogleAuthDiagnostics {
         }
     }
 
-    internal fun formatFirebaseAuthErrorCode(errorCode: String): String = when (errorCode) {
-        "ERROR_OPERATION_NOT_ALLOWED" ->
-            "Firebase Console üzerinde Google ile Giriş sağlayıcısı etkinleştirilmemiş."
-        "ERROR_USER_DISABLED" ->
-            "Bu Google hesabı devre dışı bırakılmış."
-        "ERROR_INVALID_CREDENTIAL" ->
-            "Google oturum kimlik bilgisi geçersiz veya süresi dolmuş. Lütfen tekrar deneyin."
-        "ERROR_APP_NOT_AUTHORIZED" ->
-            "Uygulama paketi veya imza sertifikası Firebase Console'da yetkilendirilmemiş."
-        "ERROR_WEB_CONTEXT_CANCELED" ->
-            "Tarayıcı üzerinden Google girişi iptal edildi. Lütfen tekrar deneyin."
-        "ERROR_WEB_CONTEXT_ALREADY_PRESENTED" ->
-            "Başka bir Google giriş penceresi zaten açık."
-        else ->
-            "Firebase oturumu açılamadı ($errorCode)."
+    internal fun formatFirebaseAuthErrorCode(errorCode: String, runtimeSha1: String? = null): String {
+        val shaSuffix = if (runtimeSha1 != null) " Cihazdaki imza SHA-1: $runtimeSha1" else ""
+        return when (errorCode) {
+            "ERROR_OPERATION_NOT_ALLOWED" ->
+                "Firebase Console üzerinde Google ile Giriş sağlayıcısı etkinleştirilmemiş."
+            "ERROR_USER_DISABLED" ->
+                "Bu Google hesabı devre dışı bırakılmış."
+            "ERROR_INVALID_CREDENTIAL" ->
+                "Google oturum kimlik bilgisi geçersiz veya süresi dolmuş. Lütfen tekrar deneyin."
+            "ERROR_INVALID_CERT_HASH" ->
+                "Cihazdaki uygulamanın imza sertifikası (SHA-1) Firebase Console'da kayıtlı değil.$shaSuffix"
+            "ERROR_APP_NOT_AUTHORIZED" ->
+                "Uygulama paketi veya imza sertifikası Firebase Console'da yetkilendirilmemiş.$shaSuffix"
+            "ERROR_WEB_CONTEXT_CANCELED" ->
+                "Tarayıcı üzerinden Google girişi iptal edildi. Lütfen tekrar deneyin."
+            "ERROR_WEB_CONTEXT_ALREADY_PRESENTED" ->
+                "Başka bir Google giriş penceresi zaten açık."
+            else ->
+                "Firebase oturumu açılamadı ($errorCode)."
+        }
     }
 }
 
@@ -259,6 +294,13 @@ private suspend fun exchangeGoogleCredentialForFirebase(
             signInWithGoogleBrowserOAuth(activityContext)
             return
         }
+    } catch (e: GetCredentialCancellationException) {
+        if (GoogleAuthDiagnostics.hasTechnicalErrorMessage(e.message)) {
+            Log.w("Auth", "GetSignInWithGoogleOption technical cancellation (${e.message}); falling back to browser OAuth", e)
+            signInWithGoogleBrowserOAuth(activityContext)
+            return
+        }
+        throw e
     } catch (e: GetCredentialUnsupportedException) {
         Log.w("Auth", "CredentialManager unsupported on device; falling back to browser OAuth", e)
         signInWithGoogleBrowserOAuth(activityContext)
@@ -360,8 +402,10 @@ fun onGoogleSignInClicked(
             val elapsedMs = SystemClock.elapsedRealtime() - startedAtMs
             Log.w("Auth", "Google Sign-In cancelled or dismissed after ${elapsedMs}ms: ${e.message}", e)
             if (GoogleAuthDiagnostics.isLikelyTechnicalCancellation(e.message, elapsedMs)) {
+                val detail = e.message?.trim()?.takeIf { it.isNotBlank() }
+                val detailSuffix = if (detail != null) " ($detail)" else ""
                 onAuthError(
-                    "Google giriş penceresi açılamadı veya Play Hizmetleri tarafından reddedildi. " +
+                    "Google giriş penceresi açılamadı veya Play Hizmetleri tarafından reddedildi$detailSuffix. " +
                         "Aşağıdaki 'Tarayıcı ile Google Girişini Dene' seçeneğini kullanabilirsiniz."
                 )
             } else {
@@ -369,7 +413,7 @@ fun onGoogleSignInClicked(
             }
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed (${e::class.java.simpleName})", e)
-            onAuthError(GoogleAuthDiagnostics.formatAuthErrorMessage(e))
+            onAuthError(GoogleAuthDiagnostics.formatAuthErrorMessage(e, context))
         }
     }
 }
@@ -390,7 +434,7 @@ fun onGoogleBrowserSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Browser OAuth Sign-In failed (${e::class.java.simpleName})", e)
-            onAuthError(GoogleAuthDiagnostics.formatAuthErrorMessage(e))
+            onAuthError(GoogleAuthDiagnostics.formatAuthErrorMessage(e, context))
         }
     }
 }
@@ -458,6 +502,6 @@ suspend fun reauthenticateWithGoogle(
         Result.failure(IllegalStateException("Güvenlik doğrulaması iptal edildi. Hesap silinmedi."))
     } catch (e: Exception) {
         Log.e("Auth", "Google re-authentication failed", e)
-        Result.failure(IllegalStateException(GoogleAuthDiagnostics.formatAuthErrorMessage(e), e))
+        Result.failure(IllegalStateException(GoogleAuthDiagnostics.formatAuthErrorMessage(e, activity), e))
     }
 }

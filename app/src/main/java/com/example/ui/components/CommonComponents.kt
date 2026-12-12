@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.GrowthEntity
@@ -61,7 +63,7 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
@@ -82,7 +84,10 @@ fun SectionHeader(
                 onClick = onActionClick,
                 modifier = Modifier.minimumInteractiveComponentSize()
             ) {
-                Text(actionLabel)
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
     }
@@ -99,21 +104,19 @@ fun MetricSummaryCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    ElevatedCard(
+    Surface(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp)
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -124,7 +127,7 @@ fun MetricSummaryCard(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(contentColor.copy(alpha = 0.14f)),
+                        .background(containerColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -137,20 +140,23 @@ fun MetricSummaryCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    color = contentColor.copy(alpha = 0.85f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = contentColor.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -170,8 +176,9 @@ fun EmptyStateCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-        tonalElevation = 1.dp
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -182,31 +189,34 @@ fun EmptyStateCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(52.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
             )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
             if (actionLabel != null && onActionClick != null) {
                 FilledTonalButton(
                     onClick = onActionClick,
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Text(actionLabel)
@@ -218,23 +228,34 @@ fun EmptyStateCard(
 
 @Composable
 fun SyncBadge(isSyncing: Boolean, onClick: () -> Unit) {
-    AssistChip(
+    Surface(
         onClick = onClick,
-        label = {
-            Text(
-                text = if (isSyncing) "Eşitleniyor" else "Senkron",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        leadingIcon = {
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 34.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Icon(
                 imageVector = if (isSyncing) Icons.Rounded.CloudSync else Icons.Rounded.CloudDone,
                 contentDescription = "Senkronizasyon durumu",
-                modifier = Modifier.size(18.dp)
+                tint = if (isSyncing) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = if (isSyncing) "Eşitleniyor" else "Senkron",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-    )
+    }
 }
 
 @Composable
@@ -244,8 +265,9 @@ fun SafetyNoticeBanner(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f))
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -276,11 +298,11 @@ fun WhoGrowthCanvasChart(
 ) {
     val gender = BabyGender.fromRaw(baby.gender)
     val curve = WhoGrowthStandards.curveFor(metric, gender)
-    val bandColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+    val bandColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
     val medianColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.75f)
     val babyLineColor = MaterialTheme.colorScheme.primary
     val babyDotBorder = MaterialTheme.colorScheme.surface
-    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
 
     val minVal = curve.minOf { it.p3 } * 0.92
     val maxVal = (curve.maxOf { it.p97 } * 1.06).coerceAtLeast(
@@ -303,7 +325,7 @@ fun WhoGrowthCanvasChart(
                     Brush.verticalGradient(
                         listOf(
                             MaterialTheme.colorScheme.surface,
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                         )
                     )
                 )

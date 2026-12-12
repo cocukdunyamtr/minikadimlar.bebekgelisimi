@@ -151,6 +151,7 @@ fun SettingsAndRemindersScreen(
     reminders: List<ReminderEntity>,
     followSystemTheme: Boolean,
     darkModeEnabled: Boolean,
+    autoWhisperMode: Boolean = false,
     isSyncing: Boolean,
     isDeletingAccount: Boolean = false,
     isPremium: Boolean,
@@ -161,6 +162,7 @@ fun SettingsAndRemindersScreen(
     onOpenPhysioAsk: () -> Unit,
     onUpdateUserProfile: (String, RelationRole) -> Unit,
     onUpdateTheme: (Boolean, Boolean) -> Unit,
+    onToggleAutoWhisper: (Boolean) -> Unit = {},
     onCreateInvite: (BabyProfile, String?) -> Unit,
     onJoinWithInvite: (String) -> Unit,
     onSaveReminder: (ReminderCategory, String, String, Int, Int, Boolean, Boolean) -> Unit,
@@ -490,7 +492,7 @@ fun SettingsAndRemindersScreen(
             item {
                 ElevatedCard(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Görünüm ve Bulut Eşitleme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Görünüm, Fısıltı Modu ve Bulut", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = followSystemTheme,
@@ -500,12 +502,34 @@ fun SettingsAndRemindersScreen(
                             FilterChip(
                                 selected = !followSystemTheme && !darkModeEnabled,
                                 onClick = { onUpdateTheme(false, false) },
-                                label = { Text("Açık Tema") }
+                                label = { Text("Gündüz") }
                             )
                             FilterChip(
                                 selected = !followSystemTheme && darkModeEnabled,
                                 onClick = { onUpdateTheme(false, true) },
-                                label = { Text("Koyu Tema") }
+                                label = { Text("Fısıltı (Gece)") }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Otomatik Gece Fısıltı Modu",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = "22:00 – 06:00 arasında düşük ışıklı gece temasını otomatik açar.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = autoWhisperMode,
+                                onCheckedChange = onToggleAutoWhisper,
+                                modifier = Modifier.testTag("auto_whisper_switch")
                             )
                         }
                         FilledTonalButton(

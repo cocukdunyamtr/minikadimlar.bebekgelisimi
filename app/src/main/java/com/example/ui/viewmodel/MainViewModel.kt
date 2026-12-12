@@ -375,6 +375,40 @@ class MainViewModel(
         }
     }
 
+    fun repeatLastFeeding(): Boolean {
+        val baby = selectedBaby.value ?: return false
+        val last = feedings.value.maxByOrNull { it.timestampMillis } ?: return false
+        val feedingType = FeedingType.fromRaw(last.feedingType)
+        val side = BreastSide.fromRaw(last.side)
+        viewModelScope.launch {
+            val res = repository.addFeeding(
+                baby = baby,
+                feedingType = feedingType,
+                side = side,
+                leftMinutes = last.leftMinutes,
+                rightMinutes = last.rightMinutes,
+                amountMl = last.amountMl,
+                formulaType = last.formulaType,
+                foodName = last.foodName,
+                allergyReaction = last.allergyReaction,
+                reactionNotes = last.reactionNotes,
+                timestampMillis = System.currentTimeMillis(),
+                notes = last.notes
+            )
+            val detail = when (feedingType) {
+                FeedingType.BREAST -> "${last.leftMinutes + last.rightMinutes} dk emzirme"
+                FeedingType.BOTTLE -> "${last.amountMl} ml biberon"
+                FeedingType.SOLID -> last.foodName.ifBlank { "Ek gıda" }
+            }
+            _statusMessage.value = if (res.isSuccess) {
+                "Son beslenme tekrarlandı ($detail)."
+            } else {
+                "Beslenme kaydı tekrarlanamadı."
+            }
+        }
+        return true
+    }
+
     fun deleteFeeding(id: String) {
         val baby = selectedBaby.value ?: return
         viewModelScope.launch { repository.deleteFeeding(baby.id, id) }
