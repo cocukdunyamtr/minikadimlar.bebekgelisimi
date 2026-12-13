@@ -23,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -55,7 +54,6 @@ fun GamesScreen(
     }
     var showDevelopmentTab by remember { mutableStateOf(false) }
     var filterCategory by remember { mutableStateOf<ActivityCategory?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
     var activeGuideGame by remember { mutableStateOf<BabyActivityGuide?>(null) }
     var showAddMovementDialog by remember { mutableStateOf(false) }
     var preselectedMilestone by remember { mutableStateOf<MovementMilestoneType?>(null) }
@@ -93,22 +91,14 @@ fun GamesScreen(
     val monthGames = remember(selectedMonth) {
         ActivityCatalog.forMonth(selectedMonth)
     }
-    val filteredGames = remember(monthGames, filterCategory, searchQuery) {
-        val q = searchQuery.trim().lowercase()
-        monthGames.filter { game ->
-            val catMatches = filterCategory == null || game.category == filterCategory
-            val queryMatches = q.isEmpty() ||
-                game.title.lowercase().contains(q) ||
-                game.description.lowercase().contains(q) ||
-                game.materials.any { it.lowercase().contains(q) }
-            catMatches && queryMatches
-        }
+    val filteredGames = remember(monthGames, filterCategory) {
+        if (filterCategory == null) monthGames else monthGames.filter { it.category == filterCategory }
     }
 
-    val hairlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+    val hairlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Modern Sticky Header + Mode Switcher + Sticky Month Ribbon
+        // Sleek Compact Control Header (No Search Bar)
         Surface(
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, hairlineColor),
@@ -118,10 +108,9 @@ fun GamesScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Title & Baby Current Month Shortcut
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -130,9 +119,9 @@ fun GamesScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (selectedBaby != null) {
-                                "${selectedBaby.firstName} • Oyun & Gelişim"
+                                "${selectedBaby.firstName} • Oyunlar"
                             } else {
-                                "0–24 Ay Gelişim Oyunları"
+                                "0–24 Ay Oyunlar"
                             },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
@@ -143,7 +132,7 @@ fun GamesScreen(
                             text = if (showDevelopmentTab) {
                                 "Hareket basamakları ve motor gelişim takvimi"
                             } else {
-                                "$selectedMonth. Ay için ${filteredGames.size} rehberli etkinlik"
+                                "$selectedMonth. Ay • ${filteredGames.size} rehberli etkinlik"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -159,7 +148,7 @@ fun GamesScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.MyLocation,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                             },
                             label = { Text("$babyCurrentMonth. Aya Dön") },
@@ -168,17 +157,17 @@ fun GamesScreen(
                     }
                 }
 
-                // Segmented Mode Toggle (Oyunlar vs Gelişim)
+                // Segmented Mode Toggle (Oyunlar vs Gelişim Yolculuğu)
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val gamesSelected = !showDevelopmentTab
                         Surface(
@@ -186,16 +175,16 @@ fun GamesScreen(
                                 showDevelopmentTab = false
                                 filterCategory = null
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(11.dp),
                             color = if (gamesSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
                             border = if (gamesSelected) BorderStroke(1.dp, hairlineColor) else null,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 38.dp)
                                 .testTag("games_category_chip_all")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -203,7 +192,7 @@ fun GamesScreen(
                                     imageVector = Icons.Rounded.Toys,
                                     contentDescription = null,
                                     tint = if (gamesSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
@@ -218,16 +207,16 @@ fun GamesScreen(
                         val devSelected = showDevelopmentTab
                         Surface(
                             onClick = { showDevelopmentTab = true },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(11.dp),
                             color = if (devSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
                             border = if (devSelected) BorderStroke(1.dp, hairlineColor) else null,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 38.dp)
                                 .testTag("games_category_chip_development")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -235,7 +224,7 @@ fun GamesScreen(
                                     imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
                                     contentDescription = null,
                                     tint = if (devSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
@@ -250,30 +239,10 @@ fun GamesScreen(
                 }
 
                 if (!showDevelopmentTab) {
-                    // Quick Search Bar
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Oyun veya evdeki malzeme ara...") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(19.dp))
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Aramayı temizle")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
                     // Sticky 0-24 Month Selector Ribbon
                     LazyRow(
                         state = monthListState,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(ActivityCatalog.monthsRange.toList()) { month ->
                             val isBabyMonth = babyCurrentMonth == month
@@ -304,7 +273,7 @@ fun GamesScreen(
                     }
 
                     // Category Pills
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         item {
                             FilterChip(
                                 selected = filterCategory == null,
@@ -374,24 +343,21 @@ fun GamesScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (filteredGames.isEmpty()) {
                     item {
                         EmptyStateCard(
-                            title = "Eşleşen oyun bulunamadı",
-                            description = "Farklı bir kategori veya arama kelimesi deneyebilirsiniz.",
-                            actionLabel = "Filtreleri Sıfırla",
-                            onActionClick = {
-                                filterCategory = null
-                                searchQuery = ""
-                            }
+                            title = "Bu kategoride oyun bulunmuyor",
+                            description = "$selectedMonth. ay için farklı bir kategori seçebilirsiniz.",
+                            actionLabel = "Tümünü Göster",
+                            onActionClick = { filterCategory = null }
                         )
                     }
                 } else {
                     items(filteredGames, key = { it.id }) { act ->
-                        ModernGameCard(
+                        SleekGameRowCard(
                             act = act,
                             hairlineColor = hairlineColor,
                             onOpenGuide = {
@@ -407,25 +373,31 @@ fun GamesScreen(
 }
 
 @Composable
-private fun ModernGameCard(
+private fun SleekGameRowCard(
     act: BabyActivityGuide,
     hairlineColor: Color,
     onOpenGuide: () -> Unit
 ) {
     Surface(
         onClick = onOpenGuide,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, hairlineColor),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("game_card_${act.id}")
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(148.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, hairlineColor),
+                modifier = Modifier.size(74.dp)
             ) {
                 Image(
                     painter = painterResource(id = activityCoverDrawable(act.visualKey)),
@@ -433,119 +405,67 @@ private fun ModernGameCard(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.36f)
-                                )
-                            )
-                        )
-                )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                    ) {
-                        Text(
-                            text = "${act.monthAge}. Ay • ${act.category.labelTr}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.95f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Timer,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "${act.durationMinutes} dk",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
             }
 
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                    ) {
+                        Text(
+                            text = act.category.labelTr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    Text(
+                        text = "${act.durationMinutes} dk • ${act.stepGuides.size} adım",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+
                 Text(
                     text = act.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+
                 Text(
                     text = act.description,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                        ) {
-                            Text(
-                                text = "${act.materials.size} malzeme • ${act.stepGuides.size} adım",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-
-                    FilledTonalButton(
-                        onClick = onOpenGuide,
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("Adımları Aç", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Oyunu aç",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -578,7 +498,6 @@ private fun GameStepPlayerBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Top Pills & Close
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -631,7 +550,6 @@ private fun GameStepPlayerBottomSheet(
                 )
             }
 
-            // Step Progress Indicator & Step Pills
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -677,7 +595,6 @@ private fun GameStepPlayerBottomSheet(
                 }
             }
 
-            // Interactive Visual Stage
             ZoomableGameIllustration(
                 motion = currentStep.motion,
                 title = currentStep.title,
@@ -686,7 +603,6 @@ private fun GameStepPlayerBottomSheet(
                 stepIndex = safeIndex
             )
 
-            // Focused Active Step Instruction Card
             AnimatedContent(targetState = safeIndex, label = "game_step_instruction") { idx ->
                 val step = stepGuides[idx]
                 Surface(
@@ -714,7 +630,6 @@ private fun GameStepPlayerBottomSheet(
                 }
             }
 
-            // Step Navigation Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -759,7 +674,6 @@ private fun GameStepPlayerBottomSheet(
                 }
             }
 
-            // Materials & Safety Banner
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Gerekli Malzemeler", style = MaterialTheme.typography.labelLarge)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

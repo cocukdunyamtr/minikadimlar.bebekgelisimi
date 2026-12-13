@@ -28,6 +28,8 @@ import com.example.domain.ReminderCategory
 import com.example.domain.RoadmapStageStatus
 import com.example.domain.UserProfile
 import com.example.domain.WhoGrowthStandards
+import com.example.ui.components.OrbitBabyAccessory
+import com.example.ui.components.OrbitBabyWallpaperThemes
 import com.example.ui.components.OrbitClockMath
 import com.example.ui.components.OrbitMarkerKind
 import com.example.ui.components.StepActionAnimation
@@ -465,6 +467,32 @@ class ExampleUnitTest {
         assertEquals("UYANIKLIK", wakeStatus.eyebrowLabel)
         assertEquals("4s 0d", wakeStatus.primaryValue)
         assertTrue(wakeStatus.secondaryCaption.contains("1 sa önce"))
+    }
+
+    @Test
+    fun `orbit baby wallpaper resolves distinct boy, girl, and neutral styles for day and night`() {
+        val boyDay = OrbitBabyWallpaperThemes.resolve(BabyGender.ERKEK, isDarkTheme = false)
+        val girlDay = OrbitBabyWallpaperThemes.resolve(BabyGender.KIZ, isDarkTheme = false)
+        val neutralDay = OrbitBabyWallpaperThemes.resolve(BabyGender.BELIRTILMEDI, isDarkTheme = false)
+
+        assertEquals(OrbitBabyAccessory.BOY_QUIFF_AND_STAR, boyDay.accessory)
+        assertEquals(OrbitBabyAccessory.GIRL_BOW_AND_HEART, girlDay.accessory)
+        assertEquals(OrbitBabyAccessory.NEUTRAL_CURL_AND_SPARKLE, neutralDay.accessory)
+
+        assertNotEquals(boyDay.romperColor, girlDay.romperColor)
+        assertNotEquals(boyDay.accentColor, girlDay.accentColor)
+        assertNotEquals(girlDay.romperColor, neutralDay.romperColor)
+
+        val boyNight = OrbitBabyWallpaperThemes.resolve(BabyGender.ERKEK, isDarkTheme = true)
+        val girlNight = OrbitBabyWallpaperThemes.resolve(BabyGender.KIZ, isDarkTheme = true)
+        assertEquals(OrbitBabyAccessory.BOY_QUIFF_AND_STAR, boyNight.accessory)
+        assertEquals(OrbitBabyAccessory.GIRL_BOW_AND_HEART, girlNight.accessory)
+        assertNotEquals(boyNight.romperColor, boyDay.romperColor)
+        assertNotEquals(girlNight.romperColor, girlDay.romperColor)
+        assertTrue(boyNight.masterAlpha > boyDay.masterAlpha)
+        assertTrue(boyNight.masterAlpha >= 0.70f)
+        assertNotEquals(boyNight.hairColor, boyDay.hairColor)
+        assertNotEquals(boyNight.lineColor, boyNight.skinColor)
     }
 }
 

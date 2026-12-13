@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,23 +17,33 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.local.DiaperEntity
 import com.example.data.local.FeedingEntity
 import com.example.data.local.SleepEntity
+import com.example.domain.BabyGender
 import com.example.domain.DiaperType
 import com.example.domain.FeedingType
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import kotlin.math.cos
@@ -248,9 +259,72 @@ object OrbitClockMath {
     }
 }
 
+enum class OrbitBabyAccessory {
+    BOY_QUIFF_AND_STAR,
+    GIRL_BOW_AND_HEART,
+    NEUTRAL_CURL_AND_SPARKLE
+}
+
+data class OrbitBabyWallpaperStyle(
+    val romperColor: Color,
+    val accentColor: Color,
+    val skinColor: Color,
+    val hairColor: Color,
+    val lineColor: Color,
+    val cheekColor: Color,
+    val auraColor: Color,
+    val masterAlpha: Float,
+    val accessory: OrbitBabyAccessory
+)
+
+object OrbitBabyWallpaperThemes {
+    fun resolve(gender: BabyGender, isDarkTheme: Boolean): OrbitBabyWallpaperStyle {
+        val alpha = if (isDarkTheme) 0.78f else 0.50f
+        val skin = if (isDarkTheme) Color(0xFFF3D4BE) else Color(0xFFF0D4C2)
+        val hair = if (isDarkTheme) Color(0xFF9C765C) else Color(0xFF816B5D)
+        val line = if (isDarkTheme) Color(0xFF2B1F19) else Color(0xFF54433B)
+        return when (gender) {
+            BabyGender.ERKEK -> OrbitBabyWallpaperStyle(
+                romperColor = if (isDarkTheme) Color(0xFF7CAEE6) else Color(0xFF839EC2),
+                accentColor = if (isDarkTheme) Color(0xFFA9CEFA) else Color(0xFF6B84A8),
+                skinColor = skin,
+                hairColor = hair,
+                lineColor = line,
+                cheekColor = if (isDarkTheme) Color(0xFFF29D90) else Color(0xFFE7ACA6),
+                auraColor = if (isDarkTheme) Color(0xFF7CAEE6) else Color(0xFF839EC2),
+                masterAlpha = alpha,
+                accessory = OrbitBabyAccessory.BOY_QUIFF_AND_STAR
+            )
+            BabyGender.KIZ -> OrbitBabyWallpaperStyle(
+                romperColor = if (isDarkTheme) Color(0xFFEA9BA3) else Color(0xFFD59A9E),
+                accentColor = if (isDarkTheme) Color(0xFFFFC1C7) else Color(0xFFC48289),
+                skinColor = skin,
+                hairColor = hair,
+                lineColor = line,
+                cheekColor = if (isDarkTheme) Color(0xFFF59CA7) else Color(0xFFE8A4AC),
+                auraColor = if (isDarkTheme) Color(0xFFEA9BA3) else Color(0xFFD59A9E),
+                masterAlpha = alpha,
+                accessory = OrbitBabyAccessory.GIRL_BOW_AND_HEART
+            )
+            BabyGender.BELIRTILMEDI -> OrbitBabyWallpaperStyle(
+                romperColor = if (isDarkTheme) Color(0xFF7EC5B6) else Color(0xFF79A398),
+                accentColor = if (isDarkTheme) Color(0xFFA7DFD3) else Color(0xFF5E8F84),
+                skinColor = skin,
+                hairColor = hair,
+                lineColor = line,
+                cheekColor = if (isDarkTheme) Color(0xFFF29D90) else Color(0xFFE7ACA6),
+                auraColor = if (isDarkTheme) Color(0xFF7EC5B6) else Color(0xFF79A398),
+                masterAlpha = alpha,
+                accessory = OrbitBabyAccessory.NEUTRAL_CURL_AND_SPARKLE
+            )
+        }
+    }
+}
+
 @Composable
 fun OrbitDayClockCard(
     babyName: String,
+    babyGender: BabyGender = BabyGender.BELIRTILMEDI,
     feedings: List<FeedingEntity>,
     sleeps: List<SleepEntity>,
     diapers: List<DiaperEntity>,
@@ -259,6 +333,18 @@ fun OrbitDayClockCard(
 ) {
     var dayOffset by remember { mutableIntStateOf(0) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var resumeTrigger by remember { mutableIntStateOf(0) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTrigger++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(sleeps) {
         while (true) {
@@ -321,13 +407,23 @@ fun OrbitDayClockCard(
             .fillMaxWidth()
             .testTag("orbit_day_clock_card")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Soft Gender-Matched Animated Baby Background Wall (behind ring & text)
+            OrbitBackgroundBabyWallpaper(
+                gender = babyGender,
+                isDarkTheme = isDarkTheme,
+                surfaceColor = surfaceColor,
+                celebrationSeed = resumeTrigger,
+                modifier = Modifier.matchParentSize()
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             // Card top bar: Day Switcher + Whisper / Summary Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -617,7 +713,412 @@ fun OrbitDayClockCard(
                 )
             }
         }
+        }
     }
+}
+
+@Composable
+private fun OrbitBackgroundBabyWallpaper(
+    gender: BabyGender,
+    isDarkTheme: Boolean,
+    surfaceColor: Color,
+    celebrationSeed: Int,
+    modifier: Modifier = Modifier
+) {
+    val style = remember(gender, isDarkTheme) {
+        OrbitBabyWallpaperThemes.resolve(gender, isDarkTheme)
+    }
+
+    val bounceAnim = remember { Animatable(0f) }
+    val joyBurstAnim = remember { Animatable(1f) }
+    LaunchedEffect(gender, celebrationSeed) {
+        bounceAnim.snapTo(0f)
+        joyBurstAnim.snapTo(1f)
+        launch {
+            // Cheerful spring bounce every time app opens or returns to Home
+            bounceAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            )
+            bounceAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
+            )
+        }
+        launch {
+            joyBurstAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 2400, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    val infinite = rememberInfiniteTransition(label = "orbit_happy_baby_loop")
+    val floatPhase by infinite.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "baby_float_phase"
+    )
+    val waveAngle by infinite.animateFloat(
+        initialValue = -14f,
+        targetValue = 18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "baby_hand_wave"
+    )
+    val sparklePulse by infinite.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "baby_sparkle_pulse"
+    )
+
+    val masterAlpha = style.masterAlpha
+
+    Canvas(
+        modifier = modifier.testTag("orbit_baby_wallpaper_${gender.name.lowercase()}")
+    ) {
+        val w = size.width
+        val h = size.height
+        val ringHalfWidth = 92.dp.toPx()
+        val ringRightEdge = (w / 2f + ringHalfWidth).coerceAtMost(w * 0.82f)
+        val ringLeftEdge = (w / 2f - ringHalfWidth).coerceAtLeast(w * 0.18f)
+        val rightMarginWidth = (w - ringRightEdge).coerceAtLeast(48.dp.toPx())
+
+        // 1. Soft pastel nursery aura on the right & left wall margins (moonlit glow in Whisper mode)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    style.auraColor.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.86f, h * 0.63f),
+                radius = h * 0.56f
+            ),
+            radius = h * 0.56f,
+            center = Offset(w * 0.86f, h * 0.63f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    style.auraColor.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.13f, h * 0.56f),
+                radius = h * 0.44f
+            ),
+            radius = h * 0.44f,
+            center = Offset(w * 0.13f, h * 0.56f)
+        )
+
+        // Protective center surface halo strictly behind the 24h Orbit Ring
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    surfaceColor.copy(alpha = 0.90f),
+                    surfaceColor.copy(alpha = 0.68f),
+                    Color.Transparent
+                ),
+                center = Offset(w / 2f, h * 0.50f),
+                radius = 90.dp.toPx()
+            ),
+            radius = 90.dp.toPx(),
+            center = Offset(w / 2f, h * 0.50f)
+        )
+
+        // 2. Left-flank gentle floating nursery stars / hearts clear of the ring edge
+        val leftX = (ringLeftEdge * 0.48f).coerceIn(18.dp.toPx(), w * 0.20f)
+        val leftY = h * 0.56f + floatPhase * 4.dp.toPx()
+        if (style.accessory == OrbitBabyAccessory.GIRL_BOW_AND_HEART) {
+            drawTinyHeart(
+                center = Offset(leftX, leftY),
+                sizePx = 11.dp.toPx(),
+                color = style.accentColor.copy(alpha = (masterAlpha * 0.85f * sparklePulse).coerceAtMost(0.9f))
+            )
+            drawTinyHeart(
+                center = Offset(leftX + 14.dp.toPx(), leftY - 22.dp.toPx()),
+                sizePx = 7.dp.toPx(),
+                color = style.romperColor.copy(alpha = (masterAlpha * 0.72f).coerceAtMost(0.85f))
+            )
+        } else {
+            drawTinySparkleStar(
+                center = Offset(leftX, leftY),
+                radiusPx = 7.dp.toPx(),
+                color = style.accentColor.copy(alpha = (masterAlpha * 0.85f * sparklePulse).coerceAtMost(0.9f))
+            )
+            drawTinySparkleStar(
+                center = Offset(leftX + 14.dp.toPx(), leftY - 22.dp.toPx()),
+                radiusPx = 4.5.dp.toPx(),
+                color = style.romperColor.copy(alpha = (masterAlpha * 0.72f).coerceAtMost(0.85f))
+            )
+        }
+
+        // 3. Happy animated Baby Character cleanly anchored in the open right wall outside the ring
+        val unit = minOf(h * 0.17f, rightMarginWidth * 0.45f).coerceIn(22.dp.toPx(), 42.dp.toPx())
+        val jumpOffset = -bounceAnim.value * 8.dp.toPx() + floatPhase * 3.dp.toPx()
+        val babyCenter = Offset(
+            x = (ringRightEdge + rightMarginWidth * 0.52f).coerceIn(w * 0.78f, w - unit * 0.92f),
+            y = h * 0.62f + jumpOffset
+        )
+
+        // Subtle warm nightlight / floor shadow around baby
+        if (isDarkTheme) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        style.auraColor.copy(alpha = 0.22f),
+                        Color.Transparent
+                    ),
+                    center = babyCenter,
+                    radius = unit * 1.45f
+                ),
+                radius = unit * 1.45f,
+                center = babyCenter
+            )
+        }
+        drawOval(
+            color = style.auraColor.copy(alpha = (if (isDarkTheme) 0.20f else 0.12f) * (1f - bounceAnim.value * 0.4f)),
+            topLeft = Offset(babyCenter.x - unit * 0.58f, babyCenter.y + unit * 0.82f - jumpOffset),
+            size = Size(unit * 1.16f, unit * 0.20f)
+        )
+
+        // Waving Left Arm (raised happily!)
+        rotate(
+            degrees = waveAngle - bounceAnim.value * 14f,
+            pivot = Offset(babyCenter.x - unit * 0.34f, babyCenter.y + unit * 0.22f)
+        ) {
+            drawRoundRect(
+                color = style.skinColor.copy(alpha = masterAlpha),
+                topLeft = Offset(babyCenter.x - unit * 0.76f, babyCenter.y + unit * 0.08f),
+                size = Size(unit * 0.44f, unit * 0.19f),
+                cornerRadius = CornerRadius(unit * 0.1f, unit * 0.1f)
+            )
+        }
+        // Cheerful Right Arm
+        rotate(
+            degrees = -waveAngle * 0.65f,
+            pivot = Offset(babyCenter.x + unit * 0.34f, babyCenter.y + unit * 0.22f)
+        ) {
+            drawRoundRect(
+                color = style.skinColor.copy(alpha = masterAlpha),
+                topLeft = Offset(babyCenter.x + unit * 0.32f, babyCenter.y + unit * 0.14f),
+                size = Size(unit * 0.42f, unit * 0.19f),
+                cornerRadius = CornerRadius(unit * 0.1f, unit * 0.1f)
+            )
+        }
+
+        // Cozy Baby Romper Body
+        drawRoundRect(
+            color = style.romperColor.copy(alpha = masterAlpha),
+            topLeft = Offset(babyCenter.x - unit * 0.42f, babyCenter.y + unit * 0.14f),
+            size = Size(unit * 0.84f, unit * 0.66f),
+            cornerRadius = CornerRadius(unit * 0.34f, unit * 0.34f)
+        )
+        // Little feet poking out happily
+        drawOval(
+            color = style.skinColor.copy(alpha = masterAlpha),
+            topLeft = Offset(babyCenter.x - unit * 0.38f, babyCenter.y + unit * 0.72f),
+            size = Size(unit * 0.26f, unit * 0.18f)
+        )
+        drawOval(
+            color = style.skinColor.copy(alpha = masterAlpha),
+            topLeft = Offset(babyCenter.x + unit * 0.12f, babyCenter.y + unit * 0.72f),
+            size = Size(unit * 0.26f, unit * 0.18f)
+        )
+
+        // Chest emblem (Star for Boy, Heart for Girl, Sparkle for Unspecified)
+        val chestCenter = Offset(babyCenter.x, babyCenter.y + unit * 0.46f)
+        val emblemAlpha = (masterAlpha * 1.15f).coerceAtMost(0.95f)
+        when (style.accessory) {
+            OrbitBabyAccessory.BOY_QUIFF_AND_STAR ->
+                drawTinySparkleStar(chestCenter, unit * 0.14f, surfaceColor.copy(alpha = emblemAlpha))
+            OrbitBabyAccessory.GIRL_BOW_AND_HEART ->
+                drawTinyHeart(chestCenter, unit * 0.22f, surfaceColor.copy(alpha = emblemAlpha))
+            OrbitBabyAccessory.NEUTRAL_CURL_AND_SPARKLE ->
+                drawCircle(surfaceColor.copy(alpha = emblemAlpha), radius = unit * 0.1f, center = chestCenter)
+        }
+
+        // Baby Head & Ears (with gentle happy tilt)
+        val headCenter = Offset(babyCenter.x, babyCenter.y - unit * 0.20f)
+        val headTilt = floatPhase * 3.5f
+        rotate(degrees = headTilt, pivot = headCenter) {
+            val headR = unit * 0.44f
+            // Cute ears
+            drawCircle(
+                color = style.skinColor.copy(alpha = masterAlpha),
+                radius = unit * 0.11f,
+                center = Offset(headCenter.x - headR * 0.94f, headCenter.y + unit * 0.04f)
+            )
+            drawCircle(
+                color = style.skinColor.copy(alpha = masterAlpha),
+                radius = unit * 0.11f,
+                center = Offset(headCenter.x + headR * 0.94f, headCenter.y + unit * 0.04f)
+            )
+            // Face circle
+            drawCircle(
+                color = style.skinColor.copy(alpha = masterAlpha),
+                radius = headR,
+                center = headCenter
+            )
+
+            // Gender-specific hair & accessory
+            when (style.accessory) {
+                OrbitBabyAccessory.BOY_QUIFF_AND_STAR -> {
+                    drawCircle(
+                        color = style.hairColor.copy(alpha = masterAlpha),
+                        radius = unit * 0.14f,
+                        center = Offset(headCenter.x - unit * 0.06f, headCenter.y - headR * 0.88f)
+                    )
+                    drawCircle(
+                        color = style.hairColor.copy(alpha = masterAlpha),
+                        radius = unit * 0.11f,
+                        center = Offset(headCenter.x + unit * 0.10f, headCenter.y - headR * 0.82f)
+                    )
+                }
+                OrbitBabyAccessory.GIRL_BOW_AND_HEART -> {
+                    drawCircle(
+                        color = style.hairColor.copy(alpha = masterAlpha),
+                        radius = unit * 0.15f,
+                        center = Offset(headCenter.x - headR * 0.72f, headCenter.y - headR * 0.76f)
+                    )
+                    drawCircle(
+                        color = style.hairColor.copy(alpha = masterAlpha),
+                        radius = unit * 0.15f,
+                        center = Offset(headCenter.x + headR * 0.72f, headCenter.y - headR * 0.76f)
+                    )
+                    val bowCenter = Offset(headCenter.x + headR * 0.62f, headCenter.y - headR * 0.94f)
+                    val bowAlpha = (masterAlpha * 1.15f).coerceAtMost(0.95f)
+                    drawOval(
+                        color = style.accentColor.copy(alpha = bowAlpha),
+                        topLeft = Offset(bowCenter.x - unit * 0.17f, bowCenter.y - unit * 0.07f),
+                        size = Size(unit * 0.16f, unit * 0.13f)
+                    )
+                    drawOval(
+                        color = style.accentColor.copy(alpha = bowAlpha),
+                        topLeft = Offset(bowCenter.x + unit * 0.01f, bowCenter.y - unit * 0.07f),
+                        size = Size(unit * 0.16f, unit * 0.13f)
+                    )
+                    drawCircle(
+                        color = style.romperColor.copy(alpha = bowAlpha),
+                        radius = unit * 0.05f,
+                        center = bowCenter
+                    )
+                }
+                OrbitBabyAccessory.NEUTRAL_CURL_AND_SPARKLE -> {
+                    drawCircle(
+                        color = style.hairColor.copy(alpha = masterAlpha),
+                        radius = unit * 0.12f,
+                        center = Offset(headCenter.x, headCenter.y - headR * 0.9f)
+                    )
+                }
+            }
+
+            // Rosy happy cheeks
+            val cheekAlpha = (masterAlpha * 0.88f).coerceAtMost(0.85f)
+            drawCircle(
+                color = style.cheekColor.copy(alpha = cheekAlpha),
+                radius = unit * 0.09f,
+                center = Offset(headCenter.x - headR * 0.56f, headCenter.y + unit * 0.10f)
+            )
+            drawCircle(
+                color = style.cheekColor.copy(alpha = cheekAlpha),
+                radius = unit * 0.09f,
+                center = Offset(headCenter.x + headR * 0.56f, headCenter.y + unit * 0.10f)
+            )
+
+            // Happy smiling eyes (cheerful upward arcs "^ ^")
+            val eyeStroke = (unit * 0.06f).coerceAtLeast(1.5.dp.toPx())
+            val featureAlpha = (masterAlpha * 1.12f).coerceAtMost(0.92f)
+            drawArc(
+                color = style.lineColor.copy(alpha = featureAlpha),
+                startAngle = 200f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(headCenter.x - headR * 0.55f, headCenter.y - unit * 0.10f),
+                size = Size(unit * 0.18f, unit * 0.13f),
+                style = Stroke(width = eyeStroke, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = style.lineColor.copy(alpha = featureAlpha),
+                startAngle = 200f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(headCenter.x + headR * 0.14f, headCenter.y - unit * 0.10f),
+                size = Size(unit * 0.18f, unit * 0.13f),
+                style = Stroke(width = eyeStroke, cap = StrokeCap.Round)
+            )
+
+            // Big cheerful smile!
+            drawArc(
+                color = style.lineColor.copy(alpha = featureAlpha),
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(headCenter.x - unit * 0.16f, headCenter.y + unit * 0.04f),
+                size = Size(unit * 0.32f, unit * 0.22f),
+                style = Stroke(width = eyeStroke, cap = StrokeCap.Round)
+            )
+        }
+
+        // Joy burst floating sparkles/hearts above waving baby upon opening / returning to Home
+        val burstProgress = 1f - joyBurstAnim.value
+        val burstAlpha = (joyBurstAnim.value * masterAlpha * 1.25f).coerceIn(0f, 0.9f)
+        if (burstAlpha > 0.02f) {
+            val rise = burstProgress * 22.dp.toPx()
+            val p1 = Offset(babyCenter.x - unit * 0.80f, babyCenter.y - unit * 0.55f - rise)
+            val p2 = Offset(babyCenter.x + unit * 0.45f, babyCenter.y - unit * 0.72f - rise * 1.25f)
+            if (style.accessory == OrbitBabyAccessory.GIRL_BOW_AND_HEART) {
+                drawTinyHeart(p1, 9.dp.toPx(), style.accentColor.copy(alpha = burstAlpha))
+                drawTinyHeart(p2, 7.dp.toPx(), style.romperColor.copy(alpha = burstAlpha))
+            } else {
+                drawTinySparkleStar(p1, 6.dp.toPx(), style.accentColor.copy(alpha = burstAlpha))
+                drawTinySparkleStar(p2, 4.5.dp.toPx(), style.romperColor.copy(alpha = burstAlpha))
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawTinySparkleStar(center: Offset, radiusPx: Float, color: Color) {
+    val path = Path().apply {
+        moveTo(center.x, center.y - radiusPx)
+        quadraticTo(center.x, center.y, center.x + radiusPx, center.y)
+        quadraticTo(center.x, center.y, center.x, center.y + radiusPx)
+        quadraticTo(center.x, center.y, center.x - radiusPx, center.y)
+        quadraticTo(center.x, center.y, center.x, center.y - radiusPx)
+        close()
+    }
+    drawPath(path = path, color = color)
+}
+
+private fun DrawScope.drawTinyHeart(center: Offset, sizePx: Float, color: Color) {
+    val half = sizePx / 2f
+    val path = Path().apply {
+        moveTo(center.x, center.y + half * 0.85f)
+        cubicTo(
+            center.x - sizePx * 0.95f, center.y + half * 0.1f,
+            center.x - half * 0.85f, center.y - sizePx * 0.58f,
+            center.x, center.y - half * 0.18f
+        )
+        cubicTo(
+            center.x + half * 0.85f, center.y - sizePx * 0.58f,
+            center.x + sizePx * 0.95f, center.y + half * 0.1f,
+            center.x, center.y + half * 0.85f
+        )
+        close()
+    }
+    drawPath(path = path, color = color)
 }
 
 @Composable

@@ -239,10 +239,37 @@ private fun FeedingTab(
                         }
 
                         FeedingType.BOTTLE -> {
+                            Text(
+                                text = "Hazır Miktar (cc / ml)",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(30, 60, 90, 120, 150, 180, 210, 240).forEach { cc ->
+                                    val ccStr = cc.toString()
+                                    FilterChip(
+                                        selected = amountMlInput == ccStr,
+                                        onClick = { amountMlInput = ccStr },
+                                        label = {
+                                            Text(
+                                                text = "$cc cc",
+                                                fontWeight = if (amountMlInput == ccStr) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("bottle_preset_cc_$cc")
+                                    )
+                                }
+                            }
                             OutlinedTextField(
                                 value = amountMlInput,
                                 onValueChange = { amountMlInput = it.filter(Char::isDigit) },
-                                label = { Text("Miktar (ml)") },
+                                label = { Text("Miktar (cc / ml)") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()

@@ -517,6 +517,7 @@ fun HomeDashboardScreen(
             item {
                 OrbitDayClockCard(
                     babyName = selectedBaby.firstName,
+                    babyGender = BabyGender.fromRaw(selectedBaby.gender),
                     feedings = feedings,
                     sleeps = sleeps,
                     diapers = diapers,
