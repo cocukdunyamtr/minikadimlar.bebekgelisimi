@@ -313,7 +313,7 @@ fun OrbitDayClockCard(
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
 
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         color = surfaceColor,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         tonalElevation = 0.dp,
@@ -324,9 +324,9 @@ fun OrbitDayClockCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Card top bar: Day Switcher + Whisper / Summary Pill
             Row(
@@ -336,24 +336,26 @@ fun OrbitDayClockCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     IconButton(
                         onClick = { if (dayOffset > -6) dayOffset-- },
                         enabled = dayOffset > -6,
                         modifier = Modifier
+                            .size(40.dp)
                             .minimumInteractiveComponentSize()
                             .testTag("orbit_prev_day_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ChevronLeft,
-                            contentDescription = "Önceki gün"
+                            contentDescription = "Önceki gün",
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                     Column {
                         Text(
                             text = dayTitle,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -369,12 +371,14 @@ fun OrbitDayClockCard(
                         onClick = { if (dayOffset < 0) dayOffset++ },
                         enabled = dayOffset < 0,
                         modifier = Modifier
+                            .size(40.dp)
                             .minimumInteractiveComponentSize()
                             .testTag("orbit_next_day_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Sonraki gün"
+                            contentDescription = "Sonraki gün",
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -386,7 +390,7 @@ fun OrbitDayClockCard(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -394,7 +398,7 @@ fun OrbitDayClockCard(
                                 imageVector = Icons.Rounded.NightsStay,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = "Fısıltı",
@@ -413,17 +417,17 @@ fun OrbitDayClockCard(
                             text = "${dayFeedsCount} öğün • ${dayDiapersCount} bez",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
             }
 
-            // 24-Hour Radial Orbit Ring
+            // Compact 24-Hour Radial Orbit Ring
             Box(
                 modifier = Modifier
-                    .size(256.dp)
-                    .padding(4.dp),
+                    .size(188.dp)
+                    .padding(2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 // Cardinal Hour Labels
@@ -455,9 +459,9 @@ fun OrbitDayClockCard(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(20.dp)
+                        .padding(18.dp)
                 ) {
-                    val strokeWidthPx = 18.dp.toPx()
+                    val strokeWidthPx = 13.dp.toPx()
                     val diameter = size.minDimension - strokeWidthPx
                     val radius = diameter / 2f
                     val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
@@ -479,8 +483,8 @@ fun OrbitDayClockCard(
                     for (hour in 0 until 24) {
                         val angleRad = Math.toRadians((-90.0 + hour * 15.0))
                         val isMajor = hour % 6 == 0
-                        val innerR = radius - strokeWidthPx / 2f - if (isMajor) 8.dp.toPx() else 4.dp.toPx()
-                        val outerR = radius - strokeWidthPx / 2f - 1.5.dp.toPx()
+                        val innerR = radius - strokeWidthPx / 2f - if (isMajor) 6.dp.toPx() else 3.dp.toPx()
+                        val outerR = radius - strokeWidthPx / 2f - 1.dp.toPx()
                         val start = Offset(
                             center.x + (innerR * cos(angleRad)).toFloat(),
                             center.y + (innerR * sin(angleRad)).toFloat()
@@ -493,7 +497,7 @@ fun OrbitDayClockCard(
                             color = if (isMajor) tickColor.copy(alpha = 0.7f) else tickColor,
                             start = start,
                             end = end,
-                            strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
+                            strokeWidth = if (isMajor) 1.4.dp.toPx() else 0.9.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
@@ -508,7 +512,7 @@ fun OrbitDayClockCard(
                                 useCenter = false,
                                 topLeft = topLeft,
                                 size = arcSize,
-                                style = Stroke(width = strokeWidthPx + 6.dp.toPx(), cap = StrokeCap.Round)
+                                style = Stroke(width = strokeWidthPx + 4.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
                         drawArc(
@@ -528,15 +532,15 @@ fun OrbitDayClockCard(
                         val markerRadius = if (marker.kind == OrbitMarkerKind.FEED) {
                             radius
                         } else {
-                            radius + strokeWidthPx * 0.28f
+                            radius + strokeWidthPx * 0.26f
                         }
                         val pt = Offset(
                             center.x + (markerRadius * cos(angleRad)).toFloat(),
                             center.y + (markerRadius * sin(angleRad)).toFloat()
                         )
                         val dotColor = if (marker.kind == OrbitMarkerKind.FEED) feedDotColor else diaperDotColor
-                        drawCircle(color = surfaceColor, radius = 6.5.dp.toPx(), center = pt)
-                        drawCircle(color = dotColor, radius = 4.6.dp.toPx(), center = pt)
+                        drawCircle(color = surfaceColor, radius = 5.5.dp.toPx(), center = pt)
+                        drawCircle(color = dotColor, radius = 3.8.dp.toPx(), center = pt)
                     }
 
                     // Current time cursor dot on today
@@ -547,24 +551,24 @@ fun OrbitDayClockCard(
                             center.x + (radius * cos(nowAngleRad)).toFloat(),
                             center.y + (radius * sin(nowAngleRad)).toFloat()
                         )
-                        drawCircle(color = nowCursorColor.copy(alpha = 0.18f), radius = 10.dp.toPx(), center = nowPt)
-                        drawCircle(color = surfaceColor, radius = 5.5.dp.toPx(), center = nowPt)
-                        drawCircle(color = nowCursorColor, radius = 3.5.dp.toPx(), center = nowPt)
+                        drawCircle(color = nowCursorColor.copy(alpha = 0.18f), radius = 8.dp.toPx(), center = nowPt)
+                        drawCircle(color = surfaceColor, radius = 4.5.dp.toPx(), center = nowPt)
+                        drawCircle(color = nowCursorColor, radius = 2.8.dp.toPx(), center = nowPt)
                     }
                 }
 
                 // Center status readout
                 Column(
-                    modifier = Modifier.widthIn(max = 136.dp),
+                    modifier = Modifier.widthIn(max = 104.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     if (centerStatus.isActiveSleep) {
                         Icon(
                             imageVector = Icons.Rounded.Bedtime,
                             contentDescription = "Uyuyor",
                             tint = sleepArcColor,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                     Text(
@@ -576,7 +580,7 @@ fun OrbitDayClockCard(
                     )
                     Text(
                         text = centerStatus.primaryValue,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
