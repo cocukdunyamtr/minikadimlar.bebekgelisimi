@@ -12,6 +12,9 @@ interface BabyDao {
     @Query("SELECT * FROM babies WHERE memberUidsCsv LIKE '%' || :uid || '%' ORDER BY birthDateMillis DESC")
     fun observeBabiesForUser(uid: String): Flow<List<BabyEntity>>
 
+    @Query("SELECT * FROM babies WHERE memberUidsCsv LIKE '%' || :uid || '%' ORDER BY birthDateMillis DESC")
+    suspend fun getBabiesForUserOnce(uid: String): List<BabyEntity>
+
     @Query("SELECT * FROM babies WHERE synced = 0")
     suspend fun getUnsyncedBabies(): List<BabyEntity>
 
@@ -275,4 +278,29 @@ interface PhysioQuestionDao {
     @Query("DELETE FROM physio_questions WHERE id = :id")
     suspend fun deleteById(id: String)
 }
+
+@Dao
+interface LeapNotificationLogDao {
+    @Query("SELECT * FROM leap_notification_logs WHERE userId = :userId ORDER BY sentMillis DESC")
+    fun observeForUser(userId: String): Flow<List<LeapNotificationLogEntity>>
+
+    @Query("SELECT * FROM leap_notification_logs WHERE userId = :userId")
+    suspend fun getForUser(userId: String): List<LeapNotificationLogEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM leap_notification_logs WHERE id = :id)")
+    suspend fun existsById(id: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: LeapNotificationLogEntity)
+
+    @Query("DELETE FROM leap_notification_logs WHERE babyId = :babyId AND birthDateFingerprint != :activeFingerprint")
+    suspend fun deleteMismatchedForBaby(babyId: String, activeFingerprint: String)
+
+    @Query("DELETE FROM leap_notification_logs WHERE babyId = :babyId")
+    suspend fun deleteForBaby(babyId: String)
+
+    @Query("DELETE FROM leap_notification_logs WHERE userId = :userId")
+    suspend fun deleteForUser(userId: String)
+}
+
 

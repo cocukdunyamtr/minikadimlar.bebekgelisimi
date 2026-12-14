@@ -11,6 +11,7 @@ import com.example.data.preferences.UserPreferences
 import com.example.data.repository.MinikRepository
 import com.example.domain.*
 import com.example.firebase.reauthenticateWithGoogle
+import com.example.notifications.LeapNotificationScheduler
 import com.example.notifications.ReminderScheduler
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
@@ -129,6 +130,24 @@ class MainViewModel(
         else repository.observePhysioQuestions(currentUserId)
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    private val leapDayKeyFlow = MutableStateFlow(
+        LeapCalendarCalculator.formatDateKey(System.currentTimeMillis())
+    )
+
+    val leapSettings: StateFlow<LeapSettings> = prefs.observeLeapSettings(currentUserId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), LeapSettings())
+
+    val leapNotificationLogs: StateFlow<List<LeapNotificationLogEntity>> =
+        repository.observeLeapNotificationLogs(currentUserId)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val leapCalendarSnapshot: StateFlow<LeapCalendarSnapshot?> = combine(
+        selectedBaby,
+        leapDayKeyFlow
+    ) { baby, _ ->
+        baby?.let { LeapCalendarCalculator.buildSnapshot(it) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+
     init {
         viewModelScope.launch {
             repository.ensureOrUpdateUserProfile(
@@ -160,6 +179,19 @@ class MainViewModel(
         viewModelScope.launch {
             physioQuestions.collect { list ->
                 handlePhysioNotifications(list)
+            }
+        }
+        viewModelScope.launch {
+            prefs.setLastActiveUid(currentUserId)
+            combine(babies, leapSettings, leapDayKeyFlow) { babyList, settings, _ ->
+                babyList to settings
+            }.collectLatest { (babyList, settings) ->
+                LeapNotificationScheduler.syncForUser(
+                    context = appContext,
+                    userId = currentUserId,
+                    babies = babyList,
+                    settings = settings
+                )
             }
         }
     }
@@ -231,6 +263,32 @@ class MainViewModel(
 
     fun selectBaby(babyId: String) {
         viewModelScope.launch { prefs.setSelectedBabyId(babyId) }
+    }
+
+    fun refreshLeapCalendarDay() {
+        val todayKey = LeapCalendarCalculator.formatDateKey(System.currentTimeMillis())
+        if (leapDayKeyFlow.value != todayKey) {
+            leapDayKeyFlow.value = todayKey
+        }
+    }
+
+    fun updateLeapSettings(newSettings: LeapSettings) {
+        viewModelScope.launch {
+            prefs.setLeapSettings(currentUserId, newSettings)
+            val msg = if (newSettings.enabled) {
+                "Atak Takvimi bildirimleri güncellendi (${newSettings.clampedLeadDays} gün önce, ${newSettings.formattedTime()})."
+            } else {
+                "Atak Takvimi bildirimleri kapatıldı."
+            }
+            _statusMessage.value = msg
+        }
+    }
+
+    fun prepareSignOut() {
+        viewModelScope.launch(NonCancellable) {
+            LeapNotificationScheduler.cancelAllForUser(appContext, currentUserId, prefs)
+            prefs.setLastActiveUid(null)
+        }
     }
 
     fun syncNow() {
@@ -760,6 +818,7 @@ class MainViewModel(
 
                 val reminderIds = repository.getAllLocalReminderIds()
                 reminderIds.forEach { ReminderScheduler.cancelReminder(appContext, it) }
+                LeapNotificationScheduler.cancelAllForUser(appContext, currentUserId, prefs)
 
                 try {
                     user.delete().await()

@@ -234,3 +234,16 @@ data class PhysioQuestionEntity(
     val synced: Boolean = false
 )
 
+@Entity(tableName = "leap_notification_logs")
+data class LeapNotificationLogEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val babyId: String,
+    val stageId: String,
+    val alertKind: String,
+    val targetDateKey: String,
+    val birthDateFingerprint: String,
+    val sentMillis: Long
+)
+
+

@@ -48,9 +48,13 @@ import com.example.data.repository.MinikRepository
 import com.example.domain.BabyProfile
 import com.example.domain.PhysioQuestionStatus
 import com.example.domain.SleepType
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.firebase.ensureFirebaseInitialized
 import com.example.firebase.signOut
 import com.example.firebase.unwrapActivity
+import com.example.notifications.LeapNotificationScheduler
 import com.example.notifications.ReminderScheduler
 import com.example.ui.components.OrbitClockMath
 import com.example.ui.screens.*
@@ -86,16 +90,22 @@ private enum class SecondaryRoute {
     REPORTS,
     SETTINGS,
     PHYSIO_ASK,
-    PREMIUM
+    PREMIUM,
+    LEAP_CALENDAR
 }
 
 class MainActivity : ComponentActivity() {
     private val pendingNavRoute = MutableStateFlow<String?>(null)
+    private val pendingLeapBabyId = MutableStateFlow<String?>(null)
+    private val pendingLeapStageId = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        runCatching { ReminderScheduler.ensureChannel(this) }
-        pendingNavRoute.value = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
+        runCatching {
+            ReminderScheduler.ensureChannel(this)
+            LeapNotificationScheduler.ensureChannel(this)
+        }
+        extractNavExtras(intent)
         enableEdgeToEdge()
 
         setContent {
@@ -119,6 +129,8 @@ class MainActivity : ComponentActivity() {
                 else -> darkModeEnabled
             }
             val requestedRoute by pendingNavRoute.collectAsStateWithLifecycle()
+            val requestedLeapBabyId by pendingLeapBabyId.collectAsStateWithLifecycle()
+            val requestedLeapStageId by pendingLeapStageId.collectAsStateWithLifecycle()
             val isFirebaseReady = remember(context) { ensureFirebaseInitialized(context) }
 
             MinikAdimlarTheme(darkTheme = useDarkTheme) {
@@ -137,7 +149,13 @@ class MainActivity : ComponentActivity() {
                             autoWhisperMode = autoWhisperMode,
                             isDarkTheme = useDarkTheme,
                             requestedRoute = requestedRoute,
-                            onConsumeRequestedRoute = { pendingNavRoute.value = null }
+                            requestedLeapBabyId = requestedLeapBabyId,
+                            requestedLeapStageId = requestedLeapStageId,
+                            onConsumeRequestedRoute = {
+                                pendingNavRoute.value = null
+                                pendingLeapBabyId.value = null
+                                pendingLeapStageId.value = null
+                            }
                         )
                     }
                 }
@@ -148,8 +166,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)?.let { route ->
+        extractNavExtras(intent)
+    }
+
+    private fun extractNavExtras(intent: Intent?) {
+        val route = intent?.getStringExtra(ReminderScheduler.EXTRA_OPEN_ROUTE)
+        if (!route.isNullOrBlank()) {
             pendingNavRoute.value = route
+            pendingLeapBabyId.value = intent.getStringExtra(LeapNotificationScheduler.EXTRA_OPEN_BABY_ID)
+            pendingLeapStageId.value = intent.getStringExtra(LeapNotificationScheduler.EXTRA_OPEN_LEAP_STAGE_ID)
         }
     }
 }
@@ -163,6 +188,8 @@ private fun AuthenticatedAppRoot(
     autoWhisperMode: Boolean,
     isDarkTheme: Boolean,
     requestedRoute: String?,
+    requestedLeapBabyId: String?,
+    requestedLeapStageId: String?,
     onConsumeRequestedRoute: () -> Unit
 ) {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
@@ -223,6 +250,8 @@ private fun AuthenticatedAppRoot(
                 secondaryRoute = secondaryRoute,
                 onSelectSecondaryRoute = { secondaryRoute = it },
                 requestedRoute = requestedRoute,
+                requestedLeapBabyId = requestedLeapBabyId,
+                requestedLeapStageId = requestedLeapStageId,
                 onConsumeRequestedRoute = onConsumeRequestedRoute
             )
         }
@@ -284,21 +313,37 @@ private fun MinikAdimlarAppScaffold(
     secondaryRoute: SecondaryRoute,
     onSelectSecondaryRoute: (SecondaryRoute) -> Unit,
     requestedRoute: String?,
+    requestedLeapBabyId: String?,
+    requestedLeapStageId: String?,
     onConsumeRequestedRoute: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.unwrapActivity() }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     var careTabIndex by remember { mutableIntStateOf(0) }
     var devTabIndex by remember { mutableIntStateOf(0) }
+    var deepLinkLeapStageId by remember { mutableStateOf<String?>(null) }
 
     var showAddBabyDialog by remember { mutableStateOf(false) }
     var editingBaby by remember { mutableStateOf<BabyProfile?>(null) }
     var showJoinFamilyDialog by remember { mutableStateOf(false) }
     var adminNotifPrompted by rememberSaveable(viewModel.currentUserId) { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshLeapCalendarDay()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val adminNotifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -315,10 +360,20 @@ private fun MinikAdimlarAppScaffold(
         }
     }
 
-    LaunchedEffect(requestedRoute) {
-        if (requestedRoute == ReminderScheduler.ROUTE_PHYSIO_ASK) {
-            onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK)
-            onConsumeRequestedRoute()
+    LaunchedEffect(requestedRoute, requestedLeapBabyId, requestedLeapStageId) {
+        when (requestedRoute) {
+            ReminderScheduler.ROUTE_PHYSIO_ASK -> {
+                onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK)
+                onConsumeRequestedRoute()
+            }
+            LeapNotificationScheduler.ROUTE_LEAP_CALENDAR -> {
+                if (!requestedLeapBabyId.isNullOrBlank()) {
+                    viewModel.selectBaby(requestedLeapBabyId)
+                }
+                deepLinkLeapStageId = requestedLeapStageId
+                onSelectSecondaryRoute(SecondaryRoute.LEAP_CALENDAR)
+                onConsumeRequestedRoute()
+            }
         }
     }
 
@@ -335,6 +390,8 @@ private fun MinikAdimlarAppScaffold(
     val reminders by viewModel.reminders.collectAsStateWithLifecycle()
     val movementRecords by viewModel.movementRecords.collectAsStateWithLifecycle()
     val movementCompletions by viewModel.movementCompletions.collectAsStateWithLifecycle()
+    val leapSettings by viewModel.leapSettings.collectAsStateWithLifecycle()
+    val leapSnapshot by viewModel.leapCalendarSnapshot.collectAsStateWithLifecycle()
     val isPremium by viewModel.isPremium.collectAsStateWithLifecycle()
     val activePremiumPlan by viewModel.activePremiumPlan.collectAsStateWithLifecycle()
     val physioQuestions by viewModel.physioQuestions.collectAsStateWithLifecycle()
@@ -626,6 +683,7 @@ private fun MinikAdimlarAppScaffold(
                                     },
                                     onSyncNow = viewModel::syncNow,
                                     onSignOut = {
+                                        viewModel.prepareSignOut()
                                         signOut(
                                             credentialManager = credentialManager,
                                             scope = scope
@@ -664,6 +722,22 @@ private fun MinikAdimlarAppScaffold(
                                 )
                             }
 
+                            SecondaryRoute.LEAP_CALENDAR -> {
+                                LeapCalendarScreen(
+                                    babies = babies,
+                                    selectedBaby = selectedBaby,
+                                    snapshot = leapSnapshot,
+                                    leapSettings = leapSettings,
+                                    isDarkTheme = isDarkTheme,
+                                    initialStageId = deepLinkLeapStageId,
+                                    onConsumeInitialStageId = { deepLinkLeapStageId = null },
+                                    onSelectBaby = viewModel::selectBaby,
+                                    onUpdateSettings = viewModel::updateLeapSettings,
+                                    onFeedback = viewModel::postMessage,
+                                    onBack = { onSelectSecondaryRoute(SecondaryRoute.NONE) }
+                                )
+                            }
+
                             SecondaryRoute.NONE -> {
                                 when (activeTab) {
                                     PrimaryTab.HOME -> HomeDashboardScreen(
@@ -675,6 +749,7 @@ private fun MinikAdimlarAppScaffold(
                                         growths = growths,
                                         healths = healths,
                                         movementRecords = movementRecords,
+                                        leapSnapshot = leapSnapshot,
                                         isPremium = isPremium,
                                         isPhysioAdmin = viewModel.isPhysioAdmin,
                                         physioQuestionCount = physioQuestions.size,
@@ -716,6 +791,10 @@ private fun MinikAdimlarAppScaffold(
                                         onNavigateToSettings = { onSelectSecondaryRoute(SecondaryRoute.SETTINGS) },
                                         onNavigateToPhysioAsk = { onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK) },
                                         onNavigateToPremium = { onSelectSecondaryRoute(SecondaryRoute.PREMIUM) },
+                                        onNavigateToLeapCalendar = {
+                                            viewModel.refreshLeapCalendarDay()
+                                            onSelectSecondaryRoute(SecondaryRoute.LEAP_CALENDAR)
+                                        },
                                         onQuickStartSleep = {
                                             viewModel.startSleep(SleepType.DAY_NAP)
                                         },

@@ -50,6 +50,7 @@ fun HomeDashboardScreen(
     growths: List<GrowthEntity>,
     healths: List<HealthEntity>,
     movementRecords: List<MovementRecordEntity>,
+    leapSnapshot: LeapCalendarSnapshot? = null,
     isPremium: Boolean,
     isPhysioAdmin: Boolean,
     physioQuestionCount: Int,
@@ -72,6 +73,7 @@ fun HomeDashboardScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToPhysioAsk: () -> Unit,
     onNavigateToPremium: () -> Unit,
+    onNavigateToLeapCalendar: () -> Unit = {},
     onQuickStartSleep: () -> Unit,
     onQuickStopSleep: (SleepEntity) -> Unit,
     onQuickRepeatLastFeed: () -> Unit = {}
@@ -834,6 +836,109 @@ fun HomeDashboardScreen(
                         onClick = onNavigateToPhysioAsk,
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag("home_physio_ask_card")
                     )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // Atak Takvimi Kartı
+                val currentLeap = leapSnapshot?.currentStage
+                val upcomingLeap = leapSnapshot?.upcomingStage
+                val leapSubtitle = when {
+                    currentLeap != null -> "Şu anki dönem: ${currentLeap.stage.titleTr} (~${currentLeap.daysRemainingInPeriod} gün)"
+                    upcomingLeap != null -> "Yaklaşan: ${upcomingLeap.stage.titleTr} (${upcomingLeap.daysUntilStart} gün kaldı)"
+                    else -> "0–24 ay gelişim dönemleri ve akıllı bildirim takvimi"
+                }
+                val leapBadgeText = when {
+                    currentLeap != null -> "Şu An Aktif"
+                    upcomingLeap != null -> "${upcomingLeap.daysUntilStart} gün"
+                    else -> "Takvim"
+                }
+                val leapContainerBg = if (!isDarkTheme) {
+                    lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.42f)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
+                Surface(
+                    onClick = onNavigateToLeapCalendar,
+                    shape = RoundedCornerShape(20.dp),
+                    color = leapContainerBg,
+                    border = BorderStroke(
+                        1.dp,
+                        if (currentLeap != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else hairlineColor
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("home_leap_calendar_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (!isDarkTheme) MaterialTheme.colorScheme.surface
+                                    else MaterialTheme.colorScheme.primaryContainer
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = "Atak Takvimi",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Atak Takvimi",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = leapSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (currentLeap != null) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            }
+                        ) {
+                            Text(
+                                text = leapBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (currentLeap != null) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = "Atak Takvimini aç",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

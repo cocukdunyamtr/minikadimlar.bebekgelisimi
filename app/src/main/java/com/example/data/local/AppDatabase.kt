@@ -21,9 +21,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AiMessageEntity::class,
         MovementRecordEntity::class,
         MovementActivityCompletionEntity::class,
-        PhysioQuestionEntity::class
+        PhysioQuestionEntity::class,
+        LeapNotificationLogEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -40,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun movementRecordDao(): MovementRecordDao
     abstract fun movementActivityCompletionDao(): MovementActivityCompletionDao
     abstract fun physioQuestionDao(): PhysioQuestionDao
+    abstract fun leapNotificationLogDao(): LeapNotificationLogDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -111,6 +113,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS leap_notification_logs (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        userId TEXT NOT NULL,
+                        babyId TEXT NOT NULL,
+                        stageId TEXT NOT NULL,
+                        alertKind TEXT NOT NULL,
+                        targetDateKey TEXT NOT NULL,
+                        birthDateFingerprint TEXT NOT NULL,
+                        sentMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -121,11 +142,12 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "minik_adimlar_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }
         }
     }
 }
+
 

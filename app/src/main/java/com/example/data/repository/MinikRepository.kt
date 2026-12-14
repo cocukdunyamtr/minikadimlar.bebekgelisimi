@@ -231,6 +231,50 @@ class MinikRepository(
 
     fun observeAllPhysioQuestionsForAdmin(): Flow<List<PhysioQuestionEntity>> = localDb.physioQuestionDao().observeAllForAdmin()
 
+    fun observeLeapNotificationLogs(uid: String): Flow<List<LeapNotificationLogEntity>> =
+        localDb.leapNotificationLogDao().observeForUser(uid)
+
+    suspend fun getLocalBabiesOnce(uid: String): List<BabyProfile> = withContext(Dispatchers.IO) {
+        localDb.babyDao().getBabiesForUserOnce(uid).map { it.toDomain() }
+    }
+
+    suspend fun getSentLeapDedupKeys(uid: String): Set<String> = withContext(Dispatchers.IO) {
+        localDb.leapNotificationLogDao().getForUser(uid).map { it.id }.toSet()
+    }
+
+    suspend fun recordLeapNotificationSent(
+        dedupKey: String,
+        userId: String,
+        babyId: String,
+        stageId: String,
+        alertKind: LeapAlertKind,
+        targetDateKey: String,
+        birthDateFingerprint: String,
+        sentMillis: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        localDb.leapNotificationLogDao().upsert(
+            LeapNotificationLogEntity(
+                id = dedupKey,
+                userId = userId,
+                babyId = babyId,
+                stageId = stageId,
+                alertKind = alertKind.name,
+                targetDateKey = targetDateKey,
+                birthDateFingerprint = birthDateFingerprint,
+                sentMillis = sentMillis
+            )
+        )
+    }
+
+    suspend fun isLeapNotificationAlreadySent(dedupKey: String): Boolean = withContext(Dispatchers.IO) {
+        localDb.leapNotificationLogDao().existsById(dedupKey)
+    }
+
+    suspend fun cleanMismatchedLeapLogsForBaby(baby: BabyProfile) = withContext(Dispatchers.IO) {
+        val fp = LeapCalendarCalculator.birthFingerprint(baby)
+        localDb.leapNotificationLogDao().deleteMismatchedForBaby(baby.id, fp)
+    }
+
     fun streamPhysioQuestionsFromCloud(uid: String): Flow<Unit> = flow {
         val query = db.collection("users").document(uid).collection("physio_questions")
         emitAll(
@@ -541,6 +585,10 @@ class MinikRepository(
                 synced = false
             )
             localDb.babyDao().upsert(entity)
+            localDb.leapNotificationLogDao().deleteMismatchedForBaby(
+                babyId = entity.id,
+                activeFingerprint = LeapCalendarCalculator.birthFingerprint(entity.toDomain())
+            )
             try {
                 val docRef = db.collection("babies").document(baby.id)
                 docPath = docRef.path
