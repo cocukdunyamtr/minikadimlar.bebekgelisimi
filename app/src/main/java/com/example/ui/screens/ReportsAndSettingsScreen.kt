@@ -19,7 +19,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,7 +57,11 @@ fun ReportsScreen(
     val context = LocalContext.current
     var period by remember { mutableStateOf(ReportPeriod.WEEKLY) }
 
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text("Akıllı Raporlama") },
@@ -68,7 +74,14 @@ fun ReportsScreen(
         }
     ) { padding ->
         if (selectedBaby == null) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 EmptyStateCard(
                     title = "Bebek profili seçilmedi",
                     description = "Rapor oluşturmak ve PDF dışa aktarmak için önce bir bebek profili oluşturun."
@@ -83,8 +96,15 @@ fun ReportsScreen(
         val pDiapers = remember(diapers, cutoff) { diapers.filter { it.timestampMillis >= cutoff } }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .consumeWindowInsets(padding),
+            contentPadding = PaddingValues(
+                start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+                top = padding.calculateTopPadding() + 16.dp,
+                end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -261,7 +281,11 @@ fun SettingsAndRemindersScreen(
         )
     }
 
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text("Ayarlar, Aile ve Bildirimler") },
@@ -274,8 +298,15 @@ fun SettingsAndRemindersScreen(
         }
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .consumeWindowInsets(padding),
+            contentPadding = PaddingValues(
+                start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+                top = padding.calculateTopPadding() + 16.dp,
+                end = padding.calculateEndPadding(layoutDirection) + 16.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. Ebeveyn Profili

@@ -14,9 +14,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.local.MovementActivityCompletionEntity
 import com.example.data.local.MovementRecordEntity
@@ -81,7 +84,11 @@ fun FirstMovesScreen(
         )
     }
 
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
                 title = {
@@ -128,7 +135,13 @@ fun FirstMovesScreen(
         }
     ) { padding ->
         if (selectedBaby == null) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .padding(16.dp)
+            ) {
                 EmptyStateCard(
                     title = "Bebek Profili Seçilmedi",
                     description = "Emekleme ve yürüme gelişim rehberi ile yazılı gelişim takibi için önce Ana Sayfadan bebek profili seçin veya ekleyin.",
@@ -154,11 +167,17 @@ fun FirstMovesScreen(
         }
 
         val tabTitles = listOf("Bugün", "Gelişim", "Emekleme", "Yürüme", "Kayıtlar")
+        val bottomInset = padding.calculateBottomPadding()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(
+                    start = padding.calculateStartPadding(layoutDirection),
+                    top = padding.calculateTopPadding(),
+                    end = padding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(padding)
         ) {
             ScrollableTabRow(
                 selectedTabIndex = activeTab,
@@ -180,6 +199,7 @@ fun FirstMovesScreen(
                     completedMilestones = completedMilestones,
                     todayCompletionByGameId = todayCompletionByGameId,
                     todayKey = todayKey,
+                    bottomInset = bottomInset,
                     onOpenSafety = { showSafetyDialog = true },
                     onToggleComplete = { game ->
                         onToggleActivityCompleted(game, todayKey, todayCompletionByGameId[game.id])
@@ -192,6 +212,7 @@ fun FirstMovesScreen(
                 1 -> JourneyAndRoadmapTab(
                     baby = selectedBaby,
                     recordsByType = recordsByType,
+                    bottomInset = bottomInset,
                     onOpenAddForMilestone = { milestone ->
                         preselectedMilestone = milestone
                         showAddDialog = true
@@ -200,6 +221,7 @@ fun FirstMovesScreen(
 
                 2 -> CrawlingModuleTab(
                     todayCompletionByGameId = todayCompletionByGameId,
+                    bottomInset = bottomInset,
                     onToggleComplete = { game ->
                         onToggleActivityCompleted(game, todayKey, todayCompletionByGameId[game.id])
                     }
@@ -207,6 +229,7 @@ fun FirstMovesScreen(
 
                 3 -> WalkingModuleTab(
                     todayCompletionByGameId = todayCompletionByGameId,
+                    bottomInset = bottomInset,
                     onToggleComplete = { game ->
                         onToggleActivityCompleted(game, todayKey, todayCompletionByGameId[game.id])
                     }
@@ -217,6 +240,7 @@ fun FirstMovesScreen(
                     records = movementRecords,
                     completedMilestones = completedMilestones,
                     completedTodayCount = todayCompletionByGameId.size,
+                    bottomInset = bottomInset,
                     onAddForMilestone = { milestone ->
                         preselectedMilestone = milestone
                         showAddDialog = true
@@ -235,6 +259,7 @@ private fun TodayAndProgramTab(
     completedMilestones: Set<MovementMilestoneType>,
     todayCompletionByGameId: Map<String, MovementActivityCompletionEntity>,
     todayKey: String,
+    bottomInset: Dp,
     onOpenSafety: () -> Unit,
     onToggleComplete: (MovementGameGuide) -> Unit,
     onOpenDomainTab: (MovementDomain) -> Unit
@@ -248,7 +273,7 @@ private fun TodayAndProgramTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomInset + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -316,13 +341,14 @@ private fun MovementRecordsTab(
     records: List<MovementRecordEntity>,
     completedMilestones: Set<MovementMilestoneType>,
     completedTodayCount: Int,
+    bottomInset: Dp,
     onAddForMilestone: (MovementMilestoneType?) -> Unit,
     onEdit: (MovementRecordEntity) -> Unit,
     onDeleteRequest: (MovementRecordEntity) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomInset + 88.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

@@ -12,6 +12,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.MovementActivityCompletionEntity
@@ -21,13 +22,14 @@ import com.example.domain.MovementGameGuide
 @Composable
 fun CrawlingModuleTab(
     todayCompletionByGameId: Map<String, MovementActivityCompletionEntity>,
+    bottomInset: Dp = 0.dp,
     onToggleComplete: (MovementGameGuide) -> Unit
 ) {
     var subMode by remember { mutableIntStateOf(0) } // 0 = Bilgilendirme, 1 = Oyunlar
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomInset + 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -119,13 +121,14 @@ fun CrawlingModuleTab(
 @Composable
 fun WalkingModuleTab(
     todayCompletionByGameId: Map<String, MovementActivityCompletionEntity>,
+    bottomInset: Dp = 0.dp,
     onToggleComplete: (MovementGameGuide) -> Unit
 ) {
     var subMode by remember { mutableIntStateOf(0) } // 0 = Aşamalar, 1 = Etkinlikler
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomInset + 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -429,14 +430,22 @@ private fun AddVaccineDialog(
 fun MemoriesScreen(
     selectedBaby: BabyProfile?,
     memories: List<MemoryEntity>,
+    outerPadding: PaddingValues = PaddingValues(0.dp),
     onAddMemory: (String, MemoryTag, MemoryMediaType, String?, String) -> Unit,
     onDeleteMemory: (String) -> Unit
 ) {
+    val layoutDirection = LocalLayoutDirection.current
     var selectedTag by remember { mutableStateOf<MemoryTag?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
     if (selectedBaby == null) {
-        Box(modifier = Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(outerPadding)
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
             EmptyStateCard(
                 title = "Bebek profili bekleniyor",
                 description = "Dijital Anı Defteri oluşturmak için önce Ana Sayfa'dan bebek profili ekleyin."
@@ -461,7 +470,12 @@ fun MemoriesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(
+            start = outerPadding.calculateStartPadding(layoutDirection) + 16.dp,
+            top = outerPadding.calculateTopPadding() + 16.dp,
+            end = outerPadding.calculateEndPadding(layoutDirection) + 16.dp,
+            bottom = outerPadding.calculateBottomPadding() + 24.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

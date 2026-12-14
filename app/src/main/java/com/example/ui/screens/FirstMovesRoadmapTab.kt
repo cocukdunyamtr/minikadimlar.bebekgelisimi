@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.*
 import com.example.ui.components.TrDateFormat
@@ -28,6 +29,7 @@ import com.example.ui.components.TrDateFormat
 fun JourneyAndRoadmapTab(
     baby: BabyProfile,
     recordsByType: Map<MovementMilestoneType, Pair<Long, String>>,
+    bottomInset: Dp = 0.dp,
     onOpenAddForMilestone: (MovementMilestoneType) -> Unit
 ) {
     val roadmapItems = remember(baby.id, baby.birthDateMillis, baby.premature, baby.gestationalWeeks, recordsByType) {
@@ -57,6 +59,7 @@ fun JourneyAndRoadmapTab(
             ) {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(bottom = bottomInset + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
@@ -78,6 +81,7 @@ fun JourneyAndRoadmapTab(
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(bottom = bottomInset + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
@@ -91,7 +95,7 @@ fun JourneyAndRoadmapTab(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomInset + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {

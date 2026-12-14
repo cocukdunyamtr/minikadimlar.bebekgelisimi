@@ -1,21 +1,84 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# ==============================================================================
+# Minik Adımlar - R8 / ProGuard Kuralları (Release Optimizasyon & Karartma)
+# ==============================================================================
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# 1. Play Console hata ayıklama (mapping.txt ile sembolleştirme) için satır numaralarını koru,
+# orijinal dosya yollarını gizle.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Kotlin, Coroutines, Annotation, Reflection ve Generic imzalar için gerekli öznitelikler
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# 2. @Keep ile işaretli sınıflar ve üyeler (Firestore toObject ve reflection modelleri)
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
+
+# 3. Cloud Firestore & Domain Modelleri (UserProfile, BabyProfile vb.)
+-keep class com.example.domain.UserProfile { *; }
+-keep class com.example.domain.BabyProfile { *; }
+-keep @com.google.firebase.firestore.IgnoreExtraProperties class * { *; }
+-keepclassmembers class * {
+    @com.google.firebase.firestore.DocumentId *;
+    @com.google.firebase.firestore.PropertyName *;
+    @com.google.firebase.firestore.ServerTimestamp *;
+    @com.google.firebase.firestore.Exclude *;
+}
+-keepclassmembers class com.example.BuildConfig { *; }
+
+# 4. Firebase Core, Auth ve Firestore
+-keep class com.google.firebase.provider.FirebaseInitProvider { *; }
+-keepclassmembers class * implements com.google.firebase.components.ComponentRegistrar { *; }
+-keepclassmembers class com.google.firebase.firestore.** { *; }
+-keepclassmembers class com.google.firebase.auth.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**
+-dontwarn io.grpc.**
+-dontwarn io.perfmark.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.conscrypt.**
+
+# 5. Google Giriş (Credential Manager & Google Identity Services)
+-keep class androidx.credentials.** { *; }
+-keep class * extends androidx.credentials.CredentialProvider { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keepnames class com.google.android.gms.auth.** { *; }
+-dontwarn androidx.credentials.**
+-dontwarn com.google.android.libraries.identity.googleid.**
+
+# 6. Room Veritabanı & KSP Üretilen Sınıflar
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+-keep class com.example.data.local.**_Impl { *; }
+-dontwarn androidx.room.**
+
+# 7. DataStore Preferences (Protobuf Lite)
+-keep class androidx.datastore.preferences.protobuf.** { *; }
+-keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite { *; }
+
+# 8. Kotlin Coroutines & Compose
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}
+-dontwarn kotlinx.coroutines.**
+-dontwarn kotlin.Metadata
+
+# 9. Coil Görsel Yükleme & OkHttp/Okio
+-dontwarn coil.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+
+# 10. Android Bileşenleri (Receiver'lar, FileProvider vb.)
+-keep public class * extends android.content.BroadcastReceiver
+-keep public class * extends android.content.ContentProvider
+
+# 11. Harici kütüphanelerin opsiyonel JVM/SLF4J uyarılarını bastır
+-dontwarn java.lang.invoke.StringConcatFactory
+-dontwarn org.slf4j.**

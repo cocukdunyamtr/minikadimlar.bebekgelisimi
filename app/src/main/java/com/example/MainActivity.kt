@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -132,6 +133,22 @@ class MainActivity : ComponentActivity() {
             val requestedLeapBabyId by pendingLeapBabyId.collectAsStateWithLifecycle()
             val requestedLeapStageId by pendingLeapStageId.collectAsStateWithLifecycle()
             val isFirebaseReady = remember(context) { ensureFirebaseInitialized(context) }
+
+            DisposableEffect(useDarkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(
+                        lightScrim = android.graphics.Color.TRANSPARENT,
+                        darkScrim = android.graphics.Color.TRANSPARENT,
+                        detectDarkMode = { useDarkTheme }
+                    ),
+                    navigationBarStyle = SystemBarStyle.auto(
+                        lightScrim = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF),
+                        darkScrim = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b),
+                        detectDarkMode = { useDarkTheme }
+                    )
+                )
+                onDispose { }
+            }
 
             MinikAdimlarTheme(darkTheme = useDarkTheme) {
                 Surface(
@@ -516,8 +533,24 @@ private fun MinikAdimlarAppScaffold(
 
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = {
+                val snackbarInsetsModifier = if (secondaryRoute == SecondaryRoute.NONE) {
+                    Modifier
+                } else {
+                    Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                    )
+                }
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = snackbarInsetsModifier
+                )
+            },
+            contentWindowInsets = if (secondaryRoute == SecondaryRoute.NONE) {
+                WindowInsets.safeDrawing
+            } else {
+                WindowInsets(0, 0, 0, 0)
+            },
             bottomBar = {
                 if (!isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
                     FloatingOvalBottomBar(
@@ -532,10 +565,12 @@ private fun MinikAdimlarAppScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
             ) {
                 if (isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
                         modifier = Modifier.fillMaxHeight(),
                         header = {
                             Icon(
@@ -596,6 +631,7 @@ private fun MinikAdimlarAppScaffold(
                             SecondaryRoute.MEMORIES -> {
                                 Scaffold(
                                     containerColor = Color.Transparent,
+                                    contentWindowInsets = WindowInsets.safeDrawing,
                                     topBar = {
                                         TopAppBar(
                                             title = { Text("Dijital Anı Defteri") },
@@ -607,10 +643,15 @@ private fun MinikAdimlarAppScaffold(
                                         )
                                     }
                                 ) { memPadding ->
-                                    Box(modifier = Modifier.fillMaxSize().padding(memPadding)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .consumeWindowInsets(memPadding)
+                                    ) {
                                         MemoriesScreen(
                                             selectedBaby = selectedBaby,
                                             memories = memories,
+                                            outerPadding = memPadding,
                                             onAddMemory = viewModel::addMemory,
                                             onDeleteMemory = viewModel::deleteMemory
                                         )
@@ -901,7 +942,9 @@ private fun FloatingOvalBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+            )
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
