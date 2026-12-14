@@ -179,7 +179,7 @@ class MainViewModel(
                     ReminderScheduler.showPhysioQuestionNotification(
                         context = appContext,
                         questionId = q.id,
-                        title = "Yeni Fizyoterapist Sorusu",
+                        title = "Yeni Uzm. Fizyoterapist Sorusu",
                         message = "$sender (${q.babyName}): $preview"
                     )
                 }
@@ -205,7 +205,7 @@ class MainViewModel(
                     ReminderScheduler.showPhysioAnswerNotification(
                         context = appContext,
                         questionId = q.id,
-                        title = "Fizyoterapist Sorunuz Yanıtlandı",
+                        title = "Uzm. Fizyoterapist Sorunuz Yanıtlandı",
                         message = "${q.babyName} için $responder yanıtladı: $preview"
                     )
                 }
@@ -482,6 +482,14 @@ class MainViewModel(
         }
     }
 
+    fun deleteGrowth(id: String) {
+        val baby = selectedBaby.value ?: return
+        viewModelScope.launch {
+            val res = repository.deleteGrowth(baby.id, id)
+            _statusMessage.value = if (res.isSuccess) "WHO ölçüm kaydı silindi." else "Ölçüm silinemedi."
+        }
+    }
+
     fun toggleMilestone(milestone: MilestoneEntity) {
         val baby = selectedBaby.value ?: return
         viewModelScope.launch { repository.toggleMilestone(baby, milestone) }
@@ -640,7 +648,7 @@ class MainViewModel(
         }
     }
 
-    // --- Premium Üyelik ve Fizyoterapiste Sor ---
+    // --- Premium Üyelik ve Uzm. Fizyoterapiste Sor ---
     fun activatePremium(plan: PremiumPlan) {
         viewModelScope.launch {
             val res = repository.activatePremium(
@@ -650,7 +658,7 @@ class MainViewModel(
             )
             if (res.isSuccess) {
                 prefs.setPremiumCache(currentUserId, active = true, planName = plan.name)
-                _statusMessage.value = "${plan.labelTr} üyeliğiniz aktifleştirildi! Artık fizyoterapiste soru sorabilirsiniz."
+                _statusMessage.value = "${plan.labelTr} üyeliğiniz aktifleştirildi! Artık Uzm. Fizyoterapiste soru sorabilirsiniz."
             } else {
                 _statusMessage.value = "Premium üyelik aktifleştirilemedi: ${res.exceptionOrNull()?.localizedMessage ?: "Bağlantı hatası"}"
             }
@@ -685,7 +693,7 @@ class MainViewModel(
                 isPremiumActive = isPremium.value
             )
             res.onSuccess {
-                _statusMessage.value = "Sorunuz çocuk fizyoterapisti inceleme sırasına alındı."
+                _statusMessage.value = "Sorunuz Uzm. Fizyoterapist inceleme sırasına alındı."
             }.onFailure { err ->
                 _statusMessage.value = err.localizedMessage ?: "Soru gönderilemedi."
             }
@@ -694,7 +702,7 @@ class MainViewModel(
 
     fun answerPhysioQuestion(question: PhysioQuestionEntity, answerText: String) {
         if (!isPhysioAdmin) {
-            _statusMessage.value = "Bu işlem için yönetici fizyoterapist hesabı gerekir."
+            _statusMessage.value = "Bu işlem için yönetici Uzm. Fizyoterapist hesabı gerekir."
             return
         }
         viewModelScope.launch {

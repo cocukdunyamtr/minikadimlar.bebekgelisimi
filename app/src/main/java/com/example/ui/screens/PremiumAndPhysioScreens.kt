@@ -54,7 +54,7 @@ fun PremiumMembershipScreen(
             onDismissRequest = { showCancelConfirm = false },
             title = { Text("Premium Üyeliği Sonlandır") },
             text = {
-                Text("Premium üyeliği sonlandırdığınızda Fizyoterapiste Sor modülünden yeni soru gönderme erişimi kapanacaktır. Onaylıyor musunuz?")
+                Text("Premium üyeliği sonlandırdığınızda Uzm. Fizyoterapiste Sor modülünden yeni soru gönderme erişimi kapanacaktır. Onaylıyor musunuz?")
             },
             confirmButton = {
                 Button(
@@ -142,7 +142,7 @@ fun PremiumMembershipScreen(
                                             "$planLabel aktif"
                                         }
                                     } else {
-                                        "Uzman çocuk fizyoterapisti desteğiyle bebeğinizin hareket gelişimini güvenle takip edin."
+                                        "Uzm. Fizyoterapist desteğiyle bebeğinizin hareket gelişimini güvenle takip edin."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -160,7 +160,7 @@ fun PremiumMembershipScreen(
                             ) {
                                 Icon(Icons.Rounded.QuestionAnswer, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Fizyoterapiste Sor Ekranına Git")
+                                Text("Uzm. Fizyoterapiste Sor Ekranına Git")
                             }
                         }
                     }
@@ -176,9 +176,9 @@ fun PremiumMembershipScreen(
                             fontWeight = FontWeight.Bold
                         )
                         val perks = listOf(
-                            "Fizyoterapiste Sor modülüne tam erişim ve soru gönderme",
+                            "Uzm. Fizyoterapiste Sor modülüne tam erişim ve soru gönderme",
                             "Emekleme, yürüme, duruş ve kas gelişimi hakkında bireysel danışma",
-                            "Prematüre bebeklerde düzeltilmiş yaş odaklı fizyoterapi soruları",
+                            "Prematüre bebeklerde düzeltilmiş yaş odaklı Uzm. Fizyoterapist soruları",
                             "Aynı aile hesabındaki tüm bebek profilleri için geçerli üyelik"
                         )
                         perks.forEach { perk ->
@@ -403,7 +403,7 @@ fun PhysioAskScreen(
         AlertDialog(
             onDismissRequest = { deletingQuestion = null },
             title = { Text("Soruyu Sil") },
-            text = { Text("Bu fizyoterapist danışma kaydını silmek istediğinize emin misiniz?") },
+            text = { Text("Bu Uzm. Fizyoterapist danışma kaydını silmek istediğinize emin misiniz?") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -423,7 +423,7 @@ fun PhysioAskScreen(
         val trimmedLen = answerDraft.trim().length
         AlertDialog(
             onDismissRequest = { replyingQuestion = null },
-            title = { Text("Fizyoterapist Yanıtı Yaz") },
+            title = { Text("Uzm. Fizyoterapist Yanıtı Yaz") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val sender = target.parentName?.takeIf { it.isNotBlank() } ?: "Ebeveyn"
@@ -487,7 +487,7 @@ fun PhysioAskScreen(
             TopAppBar(
                 title = {
                     Text(
-                        if (isPhysioAdmin) "Fizyoterapist Admin Paneli" else "Fizyoterapiste Sor",
+                        if (isPhysioAdmin) "Uzm. Fizyoterapist Admin Paneli" else "Uzm. Fizyoterapiste Sor",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -557,7 +557,7 @@ fun PhysioAskScreen(
                             text = if (isPhysioAdmin) {
                                 "Yazdığınız yanıtlar anında soru soran ebeveynin hesabında görüntülenir. Tıbbi acil durumlarda hekim değerlendirmesi önerin."
                             } else {
-                                "Çocuk fizyoterapisti değerlendirmesi bilgilendirme amaçlıdır; acil durumlarda veya ani beceri kaybında mutlaka çocuk doktorunuza başvurun."
+                                "Uzm. Fizyoterapist değerlendirmesi bilgilendirme amaçlıdır; acil durumlarda veya ani beceri kaybında mutlaka çocuk doktorunuza başvurun."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer
@@ -731,12 +731,12 @@ fun PhysioAskScreen(
                                 )
                             }
                             Text(
-                                text = "Fizyoterapiste Soru Sormak İçin Premium Gerekli",
+                                text = "Uzm. Fizyoterapiste Soru Sormak İçin Premium Gerekli",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Emekleme pozisyonları, yürüme adımları, kas tonusu ve prematüre gelişimi hakkındaki sorularınızı çocuk fizyoterapistine iletmek için Premium üyeliğe geçin.",
+                                text = "Emekleme pozisyonları, yürüme adımları, kas tonusu ve prematüre gelişimi hakkındaki sorularınızı Uzm. Fizyoterapiste iletmek için Premium üyeliğe geçin.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -777,7 +777,7 @@ fun PhysioAskScreen(
                 item {
                     EmptyStateCard(
                         title = "Bebek Profili Seçilmedi",
-                        description = "Fizyoterapiste soru gönderebilmek için önce Ana Sayfadan bir bebek profili seçin veya ekleyin.",
+                        description = "Uzm. Fizyoterapiste soru gönderebilmek için önce Ana Sayfadan bir bebek profili seçin veya ekleyin.",
                         icon = Icons.Rounded.ChildCare
                     )
                 }
@@ -799,7 +799,7 @@ fun PhysioAskScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Fizyoterapiste Yeni Soru Sor",
+                                        text = "Uzm. Fizyoterapiste Yeni Soru Sor",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -838,7 +838,7 @@ fun PhysioAskScreen(
                             OutlinedTextField(
                                 value = questionText,
                                 onValueChange = { if (it.length <= 1000) questionText = it },
-                                label = { Text("Fizyoterapiste Sorunuz") },
+                                label = { Text("Uzm. Fizyoterapiste Sorunuz") },
                                 placeholder = {
                                     Text("Örn. Bebeğim 8 aylık, yüzüstü oyunlarda ellerinin üzerine kalkıyor ancak henüz ileri doğru emeklemiyor...")
                                 },
@@ -872,7 +872,7 @@ fun PhysioAskScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Fizyoterapiste Gönder")
+                                Text("Uzm. Fizyoterapiste Gönder")
                             }
                         }
                     }
@@ -896,9 +896,9 @@ fun PhysioAskScreen(
                     EmptyStateCard(
                         title = if (isPhysioAdmin) "Bu filtrede soru bulunmuyor" else "Henüz gönderilmiş soru yok",
                         description = when {
-                            isPhysioAdmin -> "Ebeveynler Fizyoterapiste Sor bölümünden soru gönderdiğinde tüm sorular burada gerçek zamanlı olarak listelenir."
+                            isPhysioAdmin -> "Ebeveynler Uzm. Fizyoterapiste Sor bölümünden soru gönderdiğinde tüm sorular burada gerçek zamanlı olarak listelenir."
                             isPremium -> "Yukarıdaki formdan bebeğinizin hareket gelişimiyle ilgili ilk sorunuzu gönderebilirsiniz."
-                            else -> "Premium üyeliğinizi aktifleştirdiğinizde gönderdiğiniz tüm fizyoterapist soruları burada listelenir."
+                            else -> "Premium üyeliğinizi aktifleştirdiğinizde gönderdiğiniz tüm Uzm. Fizyoterapist soruları burada listelenir."
                         },
                         icon = Icons.Rounded.QuestionAnswer
                     )

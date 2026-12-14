@@ -11,8 +11,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
@@ -22,10 +26,17 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +54,9 @@ import com.example.firebase.unwrapActivity
 import com.example.notifications.ReminderScheduler
 import com.example.ui.components.OrbitClockMath
 import com.example.ui.screens.*
+import com.example.ui.theme.DayAuraLavender
+import com.example.ui.theme.DayAuraPeach
+import com.example.ui.theme.DayAuraSage
 import com.example.ui.theme.MinikAdimlarTheme
 import com.example.ui.viewmodel.MainViewModel
 import java.util.Calendar
@@ -404,41 +418,56 @@ private fun MinikAdimlarAppScaffold(
         )
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val canvasBackgroundColor = MaterialTheme.colorScheme.background
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(color = canvasBackgroundColor)
+                if (!isDarkTheme) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(DayAuraPeach.copy(alpha = 0.65f), Color.Transparent),
+                            center = Offset(size.width * 0.12f, size.height * 0.08f),
+                            radius = size.maxDimension * 0.46f
+                        ),
+                        radius = size.maxDimension * 0.46f,
+                        center = Offset(size.width * 0.12f, size.height * 0.08f)
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(DayAuraSage.copy(alpha = 0.58f), Color.Transparent),
+                            center = Offset(size.width * 0.92f, size.height * 0.42f),
+                            radius = size.maxDimension * 0.48f
+                        ),
+                        radius = size.maxDimension * 0.48f,
+                        center = Offset(size.width * 0.92f, size.height * 0.42f)
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(DayAuraLavender.copy(alpha = 0.52f), Color.Transparent),
+                            center = Offset(size.width * 0.22f, size.height * 0.88f),
+                            radius = size.maxDimension * 0.44f
+                        ),
+                        radius = size.maxDimension * 0.44f,
+                        center = Offset(size.width * 0.22f, size.height * 0.88f)
+                    )
+                }
+            }
+    ) {
         val isWideScreen = maxWidth >= 840.dp
 
         Scaffold(
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (!isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
-                    Column {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                        )
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 0.dp
-                        ) {
-                            PrimaryTab.entries.forEach { tab ->
-                                NavigationBarItem(
-                                    selected = activeTab == tab,
-                                    onClick = { onSelectPrimaryTab(tab) },
-                                    icon = { Icon(tab.icon, contentDescription = tab.labelTr) },
-                                    label = { Text(tab.labelTr, maxLines = 1) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier.testTag(tab.testTagName)
-                                )
-                            }
-                        }
-                    }
+                    FloatingOvalBottomBar(
+                        activeTab = activeTab,
+                        isDarkTheme = isDarkTheme,
+                        onSelectTab = onSelectPrimaryTab
+                    )
                 }
             }
         ) { innerPadding ->
@@ -509,6 +538,7 @@ private fun MinikAdimlarAppScaffold(
 
                             SecondaryRoute.MEMORIES -> {
                                 Scaffold(
+                                    containerColor = Color.Transparent,
                                     topBar = {
                                         TopAppBar(
                                             title = { Text("Dijital Anı Defteri") },
@@ -741,6 +771,7 @@ private fun MinikAdimlarAppScaffold(
                                         onAddGrowth = { w, h, hc, notes ->
                                             viewModel.addGrowth(w, h, hc, notes)
                                         },
+                                        onDeleteGrowth = viewModel::deleteGrowth,
                                         onToggleMilestone = viewModel::toggleMilestone
                                     )
 
@@ -767,6 +798,114 @@ private fun MinikAdimlarAppScaffold(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingOvalBottomBar(
+    activeTab: PrimaryTab,
+    isDarkTheme: Boolean,
+    onSelectTab: (PrimaryTab) -> Unit
+) {
+    val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDarkTheme) 0.55f else 0.90f)
+    val dockSurfaceColor = if (isDarkTheme) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    } else {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.98f)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = dockSurfaceColor,
+            shadowElevation = if (isDarkTheme) 10.dp else 8.dp,
+            tonalElevation = 0.dp,
+            border = BorderStroke(1.dp, outlineColor),
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .testTag("floating_oval_bottom_bar")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PrimaryTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    val itemBg by animateColorAsState(
+                        targetValue = when {
+                            selected && isDarkTheme -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                            selected -> MaterialTheme.colorScheme.primaryContainer
+                            else -> Color.Transparent
+                        },
+                        animationSpec = tween(durationMillis = 220),
+                        label = "nav_item_bg"
+                    )
+                    val itemContentColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 220),
+                        label = "nav_item_tint"
+                    )
+
+                    Surface(
+                        onClick = { onSelectTab(tab) },
+                        shape = RoundedCornerShape(50),
+                        color = itemBg,
+                        border = if (selected) {
+                            BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme) 0.35f else 0.25f)
+                            )
+                        } else null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp)
+                            .minimumInteractiveComponentSize()
+                            .testTag(tab.testTagName)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.labelTr,
+                                tint = itemContentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = tab.labelTr,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp
+                                ),
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = itemContentColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

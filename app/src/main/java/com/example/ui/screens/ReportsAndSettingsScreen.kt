@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.local.*
@@ -224,7 +225,7 @@ fun SettingsAndRemindersScreen(
             title = { Text("Hesabı ve Tüm Verileri Sil") },
             text = {
                 Text(
-                    "Bu işlem geri alınamaz. Size ait tüm bebek profilleri, beslenme, uyku, bez, gelişim, aşı, anı ve hatırlatıcı kayıtlarınız ile fizyoterapist sorularınız buluttan ve cihazdan kalıcı olarak silinecektir. Ortak aile profillerinden ise yalnızca sizin üyeliğiniz kaldırılır.",
+                    "Bu işlem geri alınamaz. Size ait tüm bebek profilleri, beslenme, uyku, bez, gelişim, aşı, anı ve hatırlatıcı kayıtlarınız ile Uzm. Fizyoterapist sorularınız buluttan ve cihazdan kalıcı olarak silinecektir. Ortak aile profillerinden ise yalnızca sizin üyeliğiniz kaldırılır.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -305,7 +306,7 @@ fun SettingsAndRemindersScreen(
                 }
             }
 
-            // 1b. Minik Adımlar Premium & Fizyoterapist Desteği
+            // 1b. Minik Adımlar Premium & Uzm. Fizyoterapist Desteği
             item {
                 ElevatedCard(
                     shape = RoundedCornerShape(22.dp),
@@ -331,7 +332,7 @@ fun SettingsAndRemindersScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = when {
-                                        isPhysioAdmin -> "Yönetici Fizyoterapist Hesabı Aktif"
+                                        isPhysioAdmin -> "Yönetici Uzm. Fizyoterapist Hesabı Aktif"
                                         isPremium -> "Premium Üyelik Aktif"
                                         else -> "Minik Adımlar Premium"
                                     },
@@ -341,8 +342,8 @@ fun SettingsAndRemindersScreen(
                                 Text(
                                     text = when {
                                         isPhysioAdmin -> "${userEmail.ifBlank { AdminConfig.PHYSIO_ADMIN_EMAIL }} ile tüm özellikler açık ve gelen ebeveyn sorularını yanıtlayabilirsiniz."
-                                        isPremium -> "${activePremiumPlan?.labelTr ?: "Premium"} ile Fizyoterapiste Sor erişiminiz açık."
-                                        else -> "Çocuk fizyoterapistine soru sorabilmek için Premium üyeliğe geçin."
+                                        isPremium -> "${activePremiumPlan?.labelTr ?: "Premium"} ile Uzm. Fizyoterapiste Sor erişiminiz açık."
+                                        else -> "Uzm. Fizyoterapiste soru sorabilmek için Premium üyeliğe geçin."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -368,7 +369,11 @@ fun SettingsAndRemindersScreen(
                                     onClick = onOpenPhysioAsk,
                                     modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                                 ) {
-                                    Text("Fizyoterapiste Sor")
+                                    Text(
+                                        text = "Uzm. Fizyoterapiste Sor",
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
+                                    )
                                 }
                             }
                         }

@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -45,6 +47,8 @@ class MinikRepository(
         },
         localDb = AppDatabase.getInstance(context.applicationContext)
     )
+
+    private val healthToggleMutex = Mutex()
 
     private fun requireUserId(): String =
         auth.currentUser?.uid ?: throw IllegalStateException("Devam etmek için Google ile giriş yapmalısınız.")
@@ -304,7 +308,12 @@ class MinikRepository(
                     localDb.milestoneDao().upsertAll(snap.documents.mapNotNull { it.toMilestoneEntity(babyId) })
                 },
                 base.collection("healths").whereArrayContains("memberUids", uid).snapshots().map { snap ->
-                    localDb.healthDao().upsertAll(snap.documents.mapNotNull { it.toHealthEntity(babyId) })
+                    val cloudItems = snap.documents.mapNotNull { it.toHealthEntity(babyId) }
+                    val pendingIds = localDb.healthDao().getUnsyncedIdsForBaby(babyId).toSet()
+                    val safeToUpsert = if (pendingIds.isEmpty()) cloudItems else cloudItems.filterNot { it.id in pendingIds }
+                    if (safeToUpsert.isNotEmpty()) {
+                        localDb.healthDao().upsertAll(safeToUpsert)
+                    }
                 },
                 base.collection("memories").whereArrayContains("memberUids", uid).snapshots().map { snap ->
                     localDb.memoryDao().upsertAll(snap.documents.mapNotNull { it.toMemoryEntity(babyId) })
@@ -827,6 +836,9 @@ class MinikRepository(
         }
     }
 
+    suspend fun deleteGrowth(babyId: String, id: String): Result<Unit> =
+        deleteSubDoc("growths", babyId, id) { localDb.growthDao().deleteById(id) }
+
     suspend fun toggleMilestone(baby: BabyProfile, milestone: MilestoneEntity): Result<Unit> {
         return try {
             val uid = requireUserId()
@@ -900,15 +912,19 @@ class MinikRepository(
 
     suspend fun toggleHealthCompleted(health: HealthEntity): Result<Unit> {
         return try {
-            val now = System.currentTimeMillis()
-            val nextStatus = if (health.status == HealthStatus.COMPLETED.name) HealthStatus.PLANNED else HealthStatus.COMPLETED
-            val updated = health.copy(
-                status = nextStatus.name,
-                completedMillis = if (nextStatus == HealthStatus.COMPLETED) now else 0L,
-                updatedAtMillis = now,
-                synced = false
-            )
-            localDb.healthDao().upsert(updated)
+            val updated = healthToggleMutex.withLock {
+                val current = localDb.healthDao().getById(health.id) ?: health
+                val now = System.currentTimeMillis()
+                val nextStatus = if (current.status == HealthStatus.COMPLETED.name) HealthStatus.PLANNED else HealthStatus.COMPLETED
+                val next = current.copy(
+                    status = nextStatus.name,
+                    completedMillis = if (nextStatus == HealthStatus.COMPLETED) now else 0L,
+                    updatedAtMillis = now,
+                    synced = false
+                )
+                localDb.healthDao().upsert(next)
+                next
+            }
             pushHealth(updated, isUpdate = true)
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -1130,7 +1146,7 @@ class MinikRepository(
         }
     }
 
-    // --- Fizyoterapiste Sor (Yalnızca Premium Üyelere Özel + Admin Yanıtlama) ---
+    // --- Uzm. Fizyoterapiste Sor (Yalnızca Premium Üyelere Özel + Admin Yanıtlama) ---
     suspend fun submitPhysioQuestion(
         baby: BabyProfile,
         parentName: String,
@@ -1141,7 +1157,7 @@ class MinikRepository(
         return try {
             val uid = requireUserId()
             if (!isPremiumActive && !AdminConfig.isPhysioAdmin(auth.currentUser?.email)) {
-                return Result.failure(IllegalStateException("Fizyoterapiste soru sorabilmek için Premium üyelik gereklidir."))
+                return Result.failure(IllegalStateException("Uzm. Fizyoterapiste soru sorabilmek için Premium üyelik gereklidir."))
             }
             val cleanedQuestion = questionText.trim().take(1000)
             if (cleanedQuestion.length < 10) {
@@ -1186,7 +1202,7 @@ class MinikRepository(
         return try {
             requireUserId()
             if (!AdminConfig.isPhysioAdmin(auth.currentUser?.email)) {
-                return Result.failure(SecurityException("Yalnızca yetkili fizyoterapist hesabı yanıt yazabilir."))
+                return Result.failure(SecurityException("Yalnızca yetkili Uzm. Fizyoterapist hesabı yanıt yazabilir."))
             }
             val cleanedAnswer = answerText.trim().take(2000)
             if (cleanedAnswer.length < 5) {
@@ -1501,7 +1517,33 @@ class MinikRepository(
                     "memberUids" to members,
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
-                ref.update(payload).await()
+                try {
+                    ref.update(payload).await()
+                } catch (updateErr: FirebaseFirestoreException) {
+                    if (updateErr.code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                        val fullPayload = mapOf(
+                            "babyId" to h.babyId,
+                            "userId" to h.userId,
+                            "memberUids" to members,
+                            "recordType" to h.recordType,
+                            "title" to h.title,
+                            "subtitle" to h.subtitle,
+                            "doseOrDetail" to h.doseOrDetail,
+                            "status" to h.status,
+                            "scheduledMillis" to h.scheduledMillis,
+                            "completedMillis" to h.completedMillis,
+                            "doctorName" to h.doctorName,
+                            "clinicName" to h.clinicName,
+                            "sourceInfo" to h.sourceInfo,
+                            "notes" to h.notes,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        ).filterValues { it != null }
+                        ref.set(fullPayload).await()
+                    } else {
+                        throw updateErr
+                    }
+                }
             } else {
                 val payload = mapOf(
                     "babyId" to h.babyId,
@@ -1523,7 +1565,10 @@ class MinikRepository(
                 ).filterValues { it != null }
                 ref.set(payload).await()
             }
-            localDb.healthDao().upsert(h.copy(synced = true))
+            val latestLocal = localDb.healthDao().getById(h.id)
+            if (latestLocal == null || latestLocal.updatedAtMillis == h.updatedAtMillis) {
+                localDb.healthDao().upsert(h.copy(synced = true))
+            }
             true
         } catch (e: CancellationException) {
             throw e

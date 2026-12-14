@@ -99,10 +99,10 @@ object ReminderScheduler {
             if (manager.getNotificationChannel(CHANNEL_PHYSIO_ID) == null) {
                 val physioChannel = NotificationChannel(
                     CHANNEL_PHYSIO_ID,
-                    "Fizyoterapist Soru ve Yanıtları",
+                    "Uzm. Fizyoterapist Soru ve Yanıtları",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Yeni fizyoterapist soruları ve uzman yanıt bildirimleri"
+                    description = "Yeni Uzm. Fizyoterapist soruları ve yanıt bildirimleri"
                 }
                 manager.createNotificationChannel(physioChannel)
             }

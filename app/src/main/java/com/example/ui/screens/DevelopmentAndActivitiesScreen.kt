@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,6 +35,7 @@ fun DevelopmentAndActivitiesScreen(
     growths: List<GrowthEntity>,
     milestones: List<MilestoneEntity>,
     onAddGrowth: (Double, Double, Double, String?) -> Unit,
+    onDeleteGrowth: (String) -> Unit = {},
     onToggleMilestone: (MilestoneEntity) -> Unit
 ) {
     val safeTab = selectedTab.coerceIn(0, 1)
@@ -66,7 +68,7 @@ fun DevelopmentAndActivitiesScreen(
         }
 
         when (safeTab) {
-            0 -> GrowthTrackingTab(selectedBaby, growths, onAddGrowth)
+            0 -> GrowthTrackingTab(selectedBaby, growths, onAddGrowth, onDeleteGrowth)
             else -> MilestonesTab(selectedBaby, milestones, onToggleMilestone)
         }
     }
@@ -76,10 +78,12 @@ fun DevelopmentAndActivitiesScreen(
 private fun GrowthTrackingTab(
     baby: BabyProfile,
     growths: List<GrowthEntity>,
-    onAddGrowth: (Double, Double, Double, String?) -> Unit
+    onAddGrowth: (Double, Double, Double, String?) -> Unit,
+    onDeleteGrowth: (String) -> Unit
 ) {
     var selectedMetric by remember { mutableStateOf(GrowthMetric.WEIGHT) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var pendingDeleteGrowth by remember { mutableStateOf<GrowthEntity?>(null) }
 
     val latest = growths.lastOrNull()
     val ageMonths = baby.correctedMonthsExact()
@@ -138,6 +142,44 @@ private fun GrowthTrackingTab(
             },
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) { Text("İptal") }
+            }
+        )
+    }
+
+    pendingDeleteGrowth?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteGrowth = null },
+            title = { Text("WHO Ölçümünü Sil") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "${TrDateFormat.date(target.timestampMillis)} tarihli ölçüm kaydını silmek istiyor musunuz?",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "${target.weightKg} kg  •  ${target.heightCm} cm  •  Baş: ${target.headCm} cm",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteGrowth(target.id)
+                        pendingDeleteGrowth = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_growth_button")
+                ) {
+                    Text("Sil")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteGrowth = null }) { Text("İptal") }
             }
         )
     }
@@ -225,21 +267,51 @@ private fun GrowthTrackingTab(
         items(growths.reversed(), key = { it.id }) { g ->
             ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             "${g.weightKg} kg  •  ${g.heightCm} cm  •  Baş: ${g.headCm} cm",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
-                        if (!g.notes.isNullOrBlank()) {
-                            Text(g.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                TrDateFormat.date(g.timestampMillis),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (!g.notes.isNullOrBlank()) {
+                                Text(
+                                    "• ${g.notes}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
-                    Text(TrDateFormat.date(g.timestampMillis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    IconButton(
+                        onClick = { pendingDeleteGrowth = g },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("delete_growth_${g.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = "WHO ölçümünü sil",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }

@@ -2,34 +2,38 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Day Mode — Soft Matte Pastel Linen, Dusty Sage, Powder Periwinkle & Dusty Rose
-val CreamBackground = Color(0xFFF3EFE8)
-val SoftIvorySurface = Color(0xFFFAF7F2)
-val WarmLinenSurfaceVariant = Color(0xFFE9E2D7)
-val WarmTextPrimary = Color(0xFF2B323A)
-val WarmTextSecondary = Color(0xFF68717A)
-val WarmOutline = Color(0xFFDDD5C8)
+// Day Mode — Rich Matte Botanical Morning Pastel (Warm Oat Linen, Dusty Sage, Powder Periwinkle & Apricot Rose)
+val CreamBackground = Color(0xFFECE2D3)
+val SoftIvorySurface = Color(0xFFFBF7F0)
+val WarmLinenSurfaceVariant = Color(0xFFE2D6C3)
+val WarmTextPrimary = Color(0xFF283038)
+val WarmTextSecondary = Color(0xFF636B74)
+val WarmOutline = Color(0xFFD6C8B6)
 
-val MintPrimary = Color(0xFF5E8F84)
+val DayAuraPeach = Color(0xFFF4D5C6)
+val DayAuraSage = Color(0xFFCDE3DA)
+val DayAuraLavender = Color(0xFFD8E0F0)
+
+val MintPrimary = Color(0xFF4B7F73)
 val MintOnPrimary = Color(0xFFFDFBF7)
-val MintContainer = Color(0xFFDFECE8)
-val MintOnContainer = Color(0xFF244940)
+val MintContainer = Color(0xFFD2E7E0)
+val MintOnContainer = Color(0xFF1F453C)
 
-val SkyBlueSecondary = Color(0xFF6B84A8)
+val SkyBlueSecondary = Color(0xFF59759B)
 val SkyBlueOnSecondary = Color(0xFFFDFBF7)
-val SkyBlueContainer = Color(0xFFE3EAF3)
-val SkyBlueOnContainer = Color(0xFF283D5B)
+val SkyBlueContainer = Color(0xFFDCE6F4)
+val SkyBlueOnContainer = Color(0xFF223754)
 
-val PowderRoseTertiary = Color(0xFFC88B7D)
+val PowderRoseTertiary = Color(0xFFC17B6C)
 val PowderRoseOnTertiary = Color(0xFFFDFBF7)
-val PowderRoseContainer = Color(0xFFF3E2DC)
-val PowderRoseOnTertiaryContainer = Color(0xFF5A3128)
+val PowderRoseContainer = Color(0xFFF5DDD4)
+val PowderRoseOnTertiaryContainer = Color(0xFF572D23)
 
-val SoftAmberContainer = Color(0xFFF2E6D2)
-val SoftAmberAccent = Color(0xFFA67B3A)
+val SoftAmberContainer = Color(0xFFF5E4C5)
+val SoftAmberAccent = Color(0xFF9E712E)
 
-val SoftCoralError = Color(0xFFBD666C)
-val SoftCoralErrorContainer = Color(0xFFF5E1E2)
+val SoftCoralError = Color(0xFFBA5F66)
+val SoftCoralErrorContainer = Color(0xFFF6DFDF)
 
 // Whisper Mode (Night Theme) — Deep Midnight Navy, Low-Glare Warm Ivory & Soft Dimmed Accents
 val NightBackground = Color(0xFF0B1018)
@@ -58,11 +62,11 @@ val NightError = Color(0xFFF09198)
 val NightErrorContainer = Color(0xFF4F1D23)
 
 // Orbit 24h Clock Semantic Accents
-val OrbitSleepDay = Color(0xFF748EB5)
+val OrbitSleepDay = Color(0xFF6A86AF)
 val OrbitSleepNight = Color(0xFF7FA7DC)
-val OrbitFeedDay = Color(0xFFCC9183)
+val OrbitFeedDay = Color(0xFFC78677)
 val OrbitFeedNight = Color(0xFFE4A189)
-val OrbitDiaperDay = Color(0xFF65988C)
+val OrbitDiaperDay = Color(0xFF588D80)
 val OrbitDiaperNight = Color(0xFF7DC2B3)
-val OrbitNowDay = Color(0xFF39424B)
+val OrbitNowDay = Color(0xFF323B45)
 val OrbitNowNight = Color(0xFFE8E4DE)

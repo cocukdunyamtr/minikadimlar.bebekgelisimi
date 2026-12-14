@@ -801,25 +801,25 @@ private fun OrbitBackgroundBabyWallpaper(
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    style.auraColor.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
+                    style.auraColor.copy(alpha = if (isDarkTheme) 0.24f else 0.20f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.86f, h * 0.63f),
-                radius = h * 0.56f
+                radius = h * 0.60f
             ),
-            radius = h * 0.56f,
+            radius = h * 0.60f,
             center = Offset(w * 0.86f, h * 0.63f)
         )
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    style.auraColor.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
+                    style.auraColor.copy(alpha = if (isDarkTheme) 0.16f else 0.14f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.13f, h * 0.56f),
-                radius = h * 0.44f
+                radius = h * 0.48f
             ),
-            radius = h * 0.44f,
+            radius = h * 0.48f,
             center = Offset(w * 0.13f, h * 0.56f)
         )
 

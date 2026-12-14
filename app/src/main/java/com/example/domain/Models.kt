@@ -168,14 +168,14 @@ enum class PremiumPlan(
         priceLabelTr = "₺149,90",
         periodLabelTr = "/ ay",
         badgeTr = null,
-        descriptionTr = "Fizyoterapiste soru sorma ve tüm gelişim rehberlerine kesintisiz erişim"
+        descriptionTr = "Uzm. Fizyoterapiste soru sorma ve tüm gelişim rehberlerine kesintisiz erişim"
     ),
     YEARLY(
         labelTr = "Yıllık Premium",
         priceLabelTr = "₺999,90",
         periodLabelTr = "/ yıl",
         badgeTr = "%44 Avantajlı",
-        descriptionTr = "12 ay boyunca fizyoterapiste soru sorma ve öncelikli değerlendirme desteği"
+        descriptionTr = "12 ay boyunca Uzm. Fizyoterapiste soru sorma ve öncelikli değerlendirme desteği"
     );
 
     companion object {
@@ -199,7 +199,7 @@ enum class PhysioTopic(val labelTr: String) {
 }
 
 enum class PhysioQuestionStatus(val labelTr: String) {
-    PENDING("Fizyoterapist İncelemesinde"),
+    PENDING("Uzm. Fizyoterapist İncelemesinde"),
     ANSWERED("Yanıtlandı");
 
     companion object {

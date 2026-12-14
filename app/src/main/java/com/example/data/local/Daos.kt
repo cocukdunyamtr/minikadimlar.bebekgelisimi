@@ -99,7 +99,7 @@ interface GrowthDao {
 
 @Dao
 interface MilestoneDao {
-    @Query("SELECT * FROM milestones WHERE babyId = :babyId ORDER BY targetMonth ASC")
+    @Query("SELECT * FROM milestones WHERE babyId = :babyId ORDER BY targetMonth ASC, title ASC, id ASC")
     fun observeForBaby(babyId: String): Flow<List<MilestoneEntity>>
 
     @Query("SELECT * FROM milestones WHERE synced = 0")
@@ -114,8 +114,14 @@ interface MilestoneDao {
 
 @Dao
 interface HealthDao {
-    @Query("SELECT * FROM healths WHERE babyId = :babyId ORDER BY scheduledMillis ASC")
+    @Query("SELECT * FROM healths WHERE babyId = :babyId ORDER BY scheduledMillis ASC, title ASC, id ASC")
     fun observeForBaby(babyId: String): Flow<List<HealthEntity>>
+
+    @Query("SELECT * FROM healths WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): HealthEntity?
+
+    @Query("SELECT id FROM healths WHERE babyId = :babyId AND synced = 0")
+    suspend fun getUnsyncedIdsForBaby(babyId: String): List<String>
 
     @Query("SELECT * FROM healths WHERE synced = 0")
     suspend fun getUnsynced(): List<HealthEntity>

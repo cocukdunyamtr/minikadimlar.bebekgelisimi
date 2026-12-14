@@ -19,7 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -115,7 +117,7 @@ fun HomeDashboardScreen(
                             )
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
@@ -123,6 +125,8 @@ fun HomeDashboardScreen(
                                 shape = CircleShape,
                                 color = if (isPremium) {
                                     MaterialTheme.colorScheme.primaryContainer
+                                } else if (!isDarkTheme) {
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
                                 } else {
                                     MaterialTheme.colorScheme.surface
                                 },
@@ -136,7 +140,7 @@ fun HomeDashboardScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.WorkspacePremium,
                                         contentDescription = if (isPremium) "Premium Üyelik Aktif" else "Premium'a Geç",
-                                        tint = if (isPremium) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (isPremium) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -144,7 +148,11 @@ fun HomeDashboardScreen(
                             Surface(
                                 onClick = onToggleTheme,
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surface,
+                                color = if (!isDarkTheme) {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
                                 border = BorderStroke(1.dp, hairlineColor),
                                 modifier = Modifier
                                     .size(42.dp)
@@ -156,7 +164,7 @@ fun HomeDashboardScreen(
                                         Icon(
                                             imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.NightsStay,
                                             contentDescription = if (dark) "Gündüz temasına geç" else "Fısıltı (gece) moduna geç",
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = MaterialTheme.colorScheme.secondary,
                                             modifier = Modifier.size(19.dp)
                                         )
                                     }
@@ -165,7 +173,11 @@ fun HomeDashboardScreen(
                             Surface(
                                 onClick = onNavigateToSettings,
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surface,
+                                color = if (!isDarkTheme) {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
                                 border = BorderStroke(1.dp, hairlineColor),
                                 modifier = Modifier
                                     .size(42.dp)
@@ -269,18 +281,39 @@ fun HomeDashboardScreen(
                             }
                         } else {
                             val correctedAge = selectedBaby.correctedAgeSummaryTr()
+                            val profileCardBg = if (!isDarkTheme) {
+                                lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.42f)
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            }
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(22.dp),
+                                color = profileCardBg,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .fillMaxHeight()
                                     .heightIn(min = 78.dp)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(22.dp))
                                     .clickable(enabled = babies.size > 1) { showBabyPickerMenu = true }
                                     .testTag("home_baby_profile_card")
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(
+                                            if (!isDarkTheme) {
+                                                Modifier.background(
+                                                    Brush.linearGradient(
+                                                        colors = listOf(
+                                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.28f)
+                                                        )
+                                                    )
+                                                )
+                                            } else Modifier
+                                        )
+                                ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -376,6 +409,7 @@ fun HomeDashboardScreen(
                                         }
                                     }
                                 }
+                                }
                             }
 
                             if (babies.size > 1) {
@@ -422,10 +456,14 @@ fun HomeDashboardScreen(
                     QuickActionTile(
                         label = "Bebek Ekle",
                         icon = Icons.Rounded.Add,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.primary,
-                        iconBadgeColor = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                         onClick = onAddBabyClick,
                         modifier = Modifier
                             .width(topActionTileWidth)
@@ -435,10 +473,14 @@ fun HomeDashboardScreen(
                     QuickActionTile(
                         label = "Davet Kodu",
                         icon = Icons.Rounded.QrCode2,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.secondaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.secondary,
-                        iconBadgeColor = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
                         onClick = onJoinInviteClick,
                         modifier = Modifier
                             .width(topActionTileWidth)
@@ -476,13 +518,13 @@ fun HomeDashboardScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.QuestionAnswer,
-                                        contentDescription = "Fizyoterapist Admin Paneli",
+                                        contentDescription = "Uzm. Fizyoterapist Admin Paneli",
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "Admin • Fizyoterapiste Sor Paneli",
+                                        text = "Admin • Uzm. Fizyoterapiste Sor Paneli",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -496,7 +538,7 @@ fun HomeDashboardScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Fizyoterapiste Sor panelini aç")
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Uzm. Fizyoterapiste Sor panelini aç")
                             }
                         }
                     }
@@ -545,11 +587,15 @@ fun HomeDashboardScreen(
                     QuickActionTile(
                         label = "Beslenme",
                         icon = Icons.Rounded.LocalDrink,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.tertiaryContainer, 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.tertiary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f) else hairlineColor),
                         onClick = { onNavigateToCare(0) },
                         onLongClick = if (hasPreviousFeed) {
                             {
@@ -564,6 +610,8 @@ fun HomeDashboardScreen(
                         icon = if (activeSleep != null) Icons.Rounded.WbSunny else Icons.Rounded.Bedtime,
                         containerColor = if (activeSleep != null) {
                             MaterialTheme.colorScheme.secondaryContainer
+                        } else if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.secondaryContainer, 0.55f)
                         } else {
                             MaterialTheme.colorScheme.surface
                         },
@@ -573,14 +621,18 @@ fun HomeDashboardScreen(
                             MaterialTheme.colorScheme.onSurface
                         },
                         iconBadgeColor = if (activeSleep != null) {
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                        } else if (!isDarkTheme) {
+                            MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.secondaryContainer
                         },
                         iconTint = MaterialTheme.colorScheme.secondary,
                         border = BorderStroke(
                             1.dp,
-                            if (activeSleep != null) MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f) else hairlineColor
+                            if (activeSleep != null) MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
+                            else if (!isDarkTheme) MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
+                            else hairlineColor
                         ),
                         onClick = {
                             if (activeSleep != null) onQuickStopSleep(activeSleep) else onQuickStartSleep()
@@ -590,20 +642,28 @@ fun HomeDashboardScreen(
                     QuickActionTile(
                         label = "Bez",
                         icon = Icons.Rounded.BabyChangingStation,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.primary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else hairlineColor),
                         onClick = { onNavigateToCare(2) },
                         modifier = Modifier.weight(1f).testTag("quick_diaper_button")
                     )
                     QuickActionTile(
                         label = "Ölçüm",
                         icon = Icons.Rounded.Straighten,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant, 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.surfaceVariant,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
                         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                         border = BorderStroke(1.dp, hairlineColor),
                         onClick = onNavigateToGrowth,
@@ -637,33 +697,45 @@ fun HomeDashboardScreen(
                     QuickActionTile(
                         label = "Gelişim Oyunları",
                         icon = Icons.Rounded.Toys,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.secondaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.secondary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f) else hairlineColor),
                         onClick = onNavigateToActivities,
                         modifier = Modifier.weight(1f).testTag("home_activities_card")
                     )
                     QuickActionTile(
                         label = "Anı Defteri",
                         icon = Icons.Rounded.AutoStories,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.primary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else hairlineColor),
                         onClick = onNavigateToMemories,
                         modifier = Modifier.weight(1f).testTag("home_memories_card")
                     )
                     QuickActionTile(
                         label = "Rapor PDF",
                         icon = Icons.Rounded.PictureAsPdf,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.tertiaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.tertiary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f) else hairlineColor),
                         onClick = onNavigateToReports,
                         modifier = Modifier.weight(1f).testTag("home_reports_card")
                     )
@@ -671,17 +743,15 @@ fun HomeDashboardScreen(
                         label = if (isPremium) "Premium ✓" else "Premium",
                         icon = Icons.Rounded.WorkspacePremium,
                         containerColor = if (isPremium) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        } else if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant, 0.6f)
                         } else {
                             MaterialTheme.colorScheme.surface
                         },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = if (isPremium) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        iconTint = if (isPremium) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else if (isPremium) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        iconTint = if (isPremium) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
                         border = BorderStroke(
                             1.dp,
                             if (isPremium) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else hairlineColor
@@ -693,58 +763,76 @@ fun HomeDashboardScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Row 2: Gelişim Basamakları, WHO Büyüme, Aşı Takibi, Uzmana Sor
+                // Row 2: Gelişim Basamakları, WHO Büyüme, Aşı Takibi, Uzm. Fizyoterapiste Sor
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     QuickActionTile(
                         label = "Gelişim (${completedMovementCount}/${MovementMilestoneType.entries.size})",
                         icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.primary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else hairlineColor),
                         onClick = onNavigateToFirstMoves,
-                        modifier = Modifier.weight(1f).testTag("home_first_moves_card")
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("home_first_moves_card")
                     )
                     QuickActionTile(
                         label = if (latestGrowth != null) "WHO ${latestGrowth.weightKg}kg" else "WHO Büyüme",
                         icon = Icons.AutoMirrored.Rounded.ShowChart,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.secondaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.secondary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f) else hairlineColor),
                         onClick = onNavigateToGrowth,
-                        modifier = Modifier.weight(1f).testTag("home_who_growth_card")
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("home_who_growth_card")
                     )
                     QuickActionTile(
                         label = if (plannedVaccineCount > 0) "Aşı ($plannedVaccineCount)" else "Aşı Takibi",
                         icon = Icons.Rounded.Vaccines,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.tertiaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.tertiaryContainer,
                         iconTint = MaterialTheme.colorScheme.tertiary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f) else hairlineColor),
                         onClick = onNavigateToHealth,
-                        modifier = Modifier.weight(1f).testTag("home_vaccines_card")
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("home_vaccines_card")
                     )
                     QuickActionTile(
                         label = if (isPhysioAdmin && pendingPhysioCount > 0) {
-                            "Uzman ($pendingPhysioCount)"
+                            "Uzm. Fizyoterapist ($pendingPhysioCount)"
                         } else {
-                            "Uzmana Sor"
+                            "Uzm. Fizyoterapiste Sor"
                         },
                         icon = if (isPremium || isPhysioAdmin) Icons.Rounded.QuestionAnswer else Icons.Rounded.Lock,
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (!isDarkTheme) {
+                            lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.secondaryContainer, 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        iconBadgeColor = MaterialTheme.colorScheme.secondaryContainer,
+                        iconBadgeColor = if (!isDarkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.secondaryContainer,
                         iconTint = MaterialTheme.colorScheme.secondary,
-                        border = BorderStroke(1.dp, hairlineColor),
+                        border = BorderStroke(1.dp, if (!isDarkTheme) MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f) else hairlineColor),
                         onClick = onNavigateToPhysioAsk,
-                        modifier = Modifier.weight(1f).testTag("home_physio_ask_card")
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag("home_physio_ask_card")
                     )
                 }
             }
@@ -802,11 +890,19 @@ private fun QuickActionTile(
                 Icon(icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.height(6.dp))
+            val isCompactLabel = label.length > 18
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = if (isCompactLabel) {
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.5.sp,
+                        lineHeight = 11.sp
+                    )
+                } else {
+                    MaterialTheme.typography.labelSmall
+                },
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
+                maxLines = if (isCompactLabel) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )

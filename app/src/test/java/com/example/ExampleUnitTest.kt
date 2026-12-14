@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.local.DiaperEntity
 import com.example.data.local.FeedingEntity
+import com.example.data.local.HealthEntity
 import com.example.data.local.MovementActivityCompletionEntity
 import com.example.data.local.MovementRecordEntity
 import com.example.data.local.PhysioQuestionEntity
@@ -16,6 +17,7 @@ import com.example.domain.FirstMovesCatalog
 import com.example.domain.FirstMovesFeaturedPicker
 import com.example.domain.GrowthMetric
 import com.example.domain.HealthRecordType
+import com.example.domain.HealthStatus
 import com.example.domain.MilestoneCatalog
 import com.example.domain.MovementDomain
 import com.example.domain.MovementMilestoneType
@@ -34,6 +36,7 @@ import com.example.ui.components.OrbitClockMath
 import com.example.ui.components.OrbitMarkerKind
 import com.example.ui.components.StepActionAnimation
 import com.example.ui.components.StepVisualCatalog
+import com.example.ui.screens.VaccineListSorter
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.TimeUnit
@@ -489,10 +492,47 @@ class ExampleUnitTest {
         assertEquals(OrbitBabyAccessory.GIRL_BOW_AND_HEART, girlNight.accessory)
         assertNotEquals(boyNight.romperColor, boyDay.romperColor)
         assertNotEquals(girlNight.romperColor, girlDay.romperColor)
-        assertTrue(boyNight.masterAlpha > boyDay.masterAlpha)
+        assertTrue(boyNight.masterAlpha > dayAlphaOrCheck(boyDay.masterAlpha))
         assertTrue(boyNight.masterAlpha >= 0.70f)
         assertNotEquals(boyNight.hairColor, boyDay.hairColor)
         assertNotEquals(boyNight.lineColor, boyNight.skinColor)
+    }
+
+    private fun dayAlphaOrCheck(value: Float): Float = value
+
+    @Test
+    fun `vaccine list sorter preserves exact order when same-month vaccine status toggles`() {
+        val monthTwoMillis = 1_755_000_000_000L
+        val v1 = HealthEntity(
+            id = "vac_kpa",
+            babyId = "b1",
+            userId = "u1",
+            memberUidsCsv = "u1",
+            recordType = HealthRecordType.VACCINE.name,
+            title = "KPA (Konjuge Pnömokok) 1. Doz",
+            subtitle = "2. Ay Sonu",
+            doseOrDetail = null,
+            status = HealthStatus.PLANNED.name,
+            scheduledMillis = monthTwoMillis,
+            completedMillis = 0L,
+            doctorName = null,
+            clinicName = null,
+            sourceInfo = NationalVaccineSchedule.SOURCE_ATTRIBUTION,
+            notes = null,
+            createdAtMillis = 100L,
+            updatedAtMillis = 100L,
+            synced = true
+        )
+        val v2 = v1.copy(id = "vac_dabt", title = "DaBT-İPA-Hib 1. Doz")
+        val v3 = v1.copy(id = "vac_bcg", title = "BCG (Verem)")
+
+        val initialOrder = VaccineListSorter.extractVaccines(listOf(v1, v2, v3)).map { it.id }
+        // Simulate SQLite re-inserting toggled middle row at the tail with different status & synced=false
+        val toggledV2 = v2.copy(status = HealthStatus.COMPLETED.name, completedMillis = 200L, synced = false)
+        val afterToggleOrder = VaccineListSorter.extractVaccines(listOf(v1, v3, toggledV2)).map { it.id }
+
+        assertEquals(listOf("vac_bcg", "vac_dabt", "vac_kpa"), initialOrder)
+        assertEquals(initialOrder, afterToggleOrder)
     }
 }
 

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -19,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.HealthEntity
@@ -28,6 +31,24 @@ import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.SafetyNoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TrDateFormat
+
+object VaccineListSorter {
+    private val comparator = compareBy<HealthEntity>(
+        { it.scheduledMillis },
+        { it.title.lowercase() },
+        { it.id }
+    )
+
+    fun extractVaccines(healths: List<HealthEntity>): List<HealthEntity> {
+        return healths
+            .filter { it.recordType == HealthRecordType.VACCINE.name }
+            .sortedWith(comparator)
+    }
+
+    fun filterVaccines(vaccines: List<HealthEntity>, filterStatus: HealthStatus?): List<HealthEntity> {
+        return if (filterStatus == null) vaccines else vaccines.filter { it.status == filterStatus.name }
+    }
+}
 
 @Composable
 fun HealthScreen(
@@ -72,14 +93,17 @@ fun HealthScreen(
     }
 
     val vaccineRecords = remember(healths) {
-        healths.filter { it.recordType == HealthRecordType.VACCINE.name }
+        VaccineListSorter.extractVaccines(healths)
     }
     val completedCount = remember(vaccineRecords) {
         vaccineRecords.count { it.status == HealthStatus.COMPLETED.name }
     }
+    val plannedCount = remember(vaccineRecords) {
+        vaccineRecords.count { it.status == HealthStatus.PLANNED.name }
+    }
     val totalCount = vaccineRecords.size
     val filtered = remember(vaccineRecords, filterStatus) {
-        if (filterStatus == null) vaccineRecords else vaccineRecords.filter { it.status == filterStatus?.name }
+        VaccineListSorter.filterVaccines(vaccineRecords, filterStatus)
     }
 
     LazyColumn(
@@ -124,8 +148,13 @@ fun HealthScreen(
         }
 
         if (totalCount > 0) {
-            item {
-                val progress = (completedCount.toFloat() / totalCount).coerceIn(0f, 1f)
+            item(key = "vaccine_progress_summary") {
+                val targetProgress = (completedCount.toFloat() / totalCount).coerceIn(0f, 1f)
+                val animatedProgress by animateFloatAsState(
+                    targetValue = targetProgress,
+                    animationSpec = tween(durationMillis = 240),
+                    label = "vaccine_progress"
+                )
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -165,7 +194,7 @@ fun HealthScreen(
                             }
                         }
                         LinearProgressIndicator(
-                            progress = { progress },
+                            progress = { animatedProgress },
                             color = MaterialTheme.colorScheme.primary,
                             trackColor = MaterialTheme.colorScheme.surface,
                             strokeCap = StrokeCap.Round,
@@ -179,7 +208,7 @@ fun HealthScreen(
             }
         }
 
-        item {
+        item(key = "vaccine_filter_chips") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     FilterChip(
@@ -189,7 +218,6 @@ fun HealthScreen(
                     )
                 }
                 item {
-                    val plannedCount = vaccineRecords.count { it.status == HealthStatus.PLANNED.name }
                     FilterChip(
                         selected = filterStatus == HealthStatus.PLANNED,
                         onClick = { filterStatus = HealthStatus.PLANNED },
@@ -207,7 +235,7 @@ fun HealthScreen(
         }
 
         if (filtered.isEmpty()) {
-            item {
+            item(key = "vaccine_empty_state") {
                 EmptyStateCard(
                     title = "Aşı kaydı bulunamadı",
                     description = "Seçilen filtreye uygun aşı kaydı yok. Dilerseniz yeni bir aşı kaydı ekleyebilirsiniz.",
@@ -217,32 +245,89 @@ fun HealthScreen(
                 )
             }
         } else {
-            items(filtered, key = { it.id }) { item ->
+            items(
+                items = filtered,
+                key = { it.id },
+                contentType = { "vaccine_row" }
+            ) { item ->
                 val status = HealthStatus.fromRaw(item.status)
+                val isCompleted = status == HealthStatus.COMPLETED
                 val isCustomVaccine = item.sourceInfo != NationalVaccineSchedule.SOURCE_ATTRIBUTION
-                ElevatedCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                ElevatedCard(
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Checkbox(
-                            checked = status == HealthStatus.COMPLETED,
-                            onCheckedChange = { onToggleHealthCompleted(item) }
+                            checked = isCompleted,
+                            onCheckedChange = { onToggleHealthCompleted(item) },
+                            modifier = Modifier.testTag("vaccine_checkbox_${item.id}")
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
-                                "${item.subtitle.ifBlank { status.labelTr }} • ${status.labelTr} • ${TrDateFormat.date(item.scheduledMillis)}",
+                                text = item.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${item.subtitle.ifBlank { "Ulusal Takvim" }} • ${TrDateFormat.date(item.scheduledMillis)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (!item.notes.isNullOrBlank()) {
-                                Text(item.notes, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = item.notes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isCompleted) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            modifier = Modifier.width(88.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = status.labelTr,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCompleted) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                         if (isCustomVaccine) {
-                            IconButton(onClick = { onDeleteHealth(item.id) }) {
+                            IconButton(
+                                onClick = { onDeleteHealth(item.id) },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Aşı kaydını sil")
                             }
                         }
