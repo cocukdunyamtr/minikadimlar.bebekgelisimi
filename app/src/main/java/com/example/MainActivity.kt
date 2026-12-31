@@ -356,6 +356,7 @@ private fun MinikAdimlarAppScaffold(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshLeapCalendarDay()
+                viewModel.warmUpBilling()
                 if (viewModel.isPremiumResolved.value == false && !AdMobManager.canRequestAds.value && activity != null) {
                     AdMobManager.initializeAndRequestConsent(activity, isPremium = false)
                 }
@@ -418,10 +419,16 @@ private fun MinikAdimlarAppScaffold(
     val isPremiumResolved by viewModel.isPremiumResolved.collectAsStateWithLifecycle()
     val canRequestAds by AdMobManager.canRequestAds.collectAsStateWithLifecycle()
     val activePremiumPlan by viewModel.activePremiumPlan.collectAsStateWithLifecycle()
+    val billingBusy by viewModel.billingBusy.collectAsStateWithLifecycle()
+    val billingPrices by viewModel.billingPrices.collectAsStateWithLifecycle()
     val physioQuestions by viewModel.physioQuestions.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val isDeletingAccount by viewModel.isDeletingAccount.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.warmUpBilling()
+    }
 
     LaunchedEffect(isPremiumResolved, activity) {
         when (isPremiumResolved) {
@@ -800,9 +807,11 @@ private fun MinikAdimlarAppScaffold(
                                     isPremium = isPremium,
                                     activePlan = activePremiumPlan,
                                     activatedAtMillis = userProfile?.premiumActivatedAtMillis ?: 0L,
+                                    billingBusy = billingBusy,
+                                    formattedPrices = billingPrices,
                                     onBack = { onSelectSecondaryRoute(SecondaryRoute.NONE) },
-                                    onActivatePlan = viewModel::activatePremium,
-                                    onCancelPremium = viewModel::cancelPremium,
+                                    onPurchasePlan = { plan -> viewModel.launchPremiumPurchase(activity, plan) },
+                                    onRestorePurchases = viewModel::restorePremiumPurchases,
                                     onOpenPhysioAsk = { onSelectSecondaryRoute(SecondaryRoute.PHYSIO_ASK) }
                                 )
                             }

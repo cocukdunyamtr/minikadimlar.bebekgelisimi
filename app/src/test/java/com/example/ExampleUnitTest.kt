@@ -558,6 +558,26 @@ class ExampleUnitTest {
             )
         }
     }
+
+    @Test
+    fun `play billing uses minik_adimlar_premium_aylik product id and recognizes isPremium field`() {
+        assertEquals(
+            "minik_adimlar_premium_aylik",
+            com.example.billing.PlayBillingManager.PRODUCT_ID_MONTHLY
+        )
+        assertEquals(
+            "minik_adimlar_premium_aylik",
+            com.example.billing.PlayBillingManager.productIdForPlan(PremiumPlan.MONTHLY)
+        )
+        assertEquals(
+            PremiumPlan.MONTHLY,
+            com.example.billing.PlayBillingManager.planForProductId("minik_adimlar_premium_aylik")
+        )
+
+        assertFalse(UserProfile(userId = "u1").hasActivePremium)
+        assertTrue(UserProfile(userId = "u1", isPremium = true).hasActivePremium)
+        assertTrue(UserProfile(userId = "u1", premiumActive = true).hasActivePremium)
+    }
 }
 
 

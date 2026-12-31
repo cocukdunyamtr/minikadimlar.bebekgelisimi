@@ -11,6 +11,7 @@
         "relationRole": { "type": "string", "enum": ["ANNE", "BABA", "BAKICI", "DIGER"] },
         "photoUrl": { "type": "string" },
         "premiumActive": { "type": "boolean" },
+        "isPremium": { "type": "boolean" },
         "premiumPlan": { "type": "string", "enum": ["MONTHLY", "YEARLY"] },
         "premiumActivatedAtMillis": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },

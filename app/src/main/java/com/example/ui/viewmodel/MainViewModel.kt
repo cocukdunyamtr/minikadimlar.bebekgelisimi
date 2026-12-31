@@ -7,6 +7,8 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ads.InterstitialAdCounterPolicy
+import com.example.billing.PlayBillingEvent
+import com.example.billing.PlayBillingManager
 import com.example.data.local.*
 import com.example.data.preferences.UserPreferences
 import com.example.data.repository.MinikRepository
@@ -44,6 +46,10 @@ class MainViewModel(
 
     private val _isDeletingAccount = MutableStateFlow(false)
     val isDeletingAccount: StateFlow<Boolean> = _isDeletingAccount.asStateFlow()
+
+    private val billingManager = PlayBillingManager(appContext)
+    val billingBusy: StateFlow<Boolean> = billingManager.isBillingBusy
+    val billingPrices: StateFlow<Map<String, String>> = billingManager.formattedPrices
 
     val userProfile: StateFlow<UserProfile?> = repository.observeUserProfile(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
@@ -114,7 +120,7 @@ class MainViewModel(
         userProfileWithStartupFallback,
         prefs.observePremiumActive(currentUserId)
     ) { profile, cached ->
-        isPhysioAdmin || (profile?.premiumActive ?: cached)
+        isPhysioAdmin || (profile?.hasActivePremium ?: cached)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000L),
@@ -132,7 +138,7 @@ class MainViewModel(
         userProfile,
         prefs.observePremiumPlan(currentUserId)
     ) { profile, cachedPlan ->
-        val active = isPhysioAdmin || (profile?.premiumActive ?: (cachedPlan != null))
+        val active = isPhysioAdmin || (profile?.hasActivePremium ?: (cachedPlan != null))
         val rawPlan = profile?.premiumPlan ?: cachedPlan
         when {
             !active -> null
@@ -214,6 +220,33 @@ class MainViewModel(
                 )
             }
         }
+        viewModelScope.launch {
+            billingManager.events.collect { event ->
+                when (event) {
+                    is PlayBillingEvent.PurchaseSucceeded -> {
+                        applyVerifiedPremiumPurchase(event.plan, restored = event.restored)
+                    }
+                    is PlayBillingEvent.PurchasePending -> {
+                        _statusMessage.value =
+                            "Ödemeniz Google Play onayı bekliyor. Onaylandığında Premium üyeliğiniz otomatik açılacaktır."
+                    }
+                    is PlayBillingEvent.PurchaseCancelled -> {
+                        _statusMessage.value = "Satın alma işlemi iptal edildi."
+                    }
+                    is PlayBillingEvent.Info -> {
+                        _statusMessage.value = event.message
+                    }
+                    is PlayBillingEvent.Error -> {
+                        _statusMessage.value = event.message
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        billingManager.release()
+        super.onCleared()
     }
 
     private suspend fun handlePhysioNotifications(questions: List<PhysioQuestionEntity>) {
@@ -803,32 +836,39 @@ class MainViewModel(
         }
     }
 
-    // --- Premium Üyelik ve Uzm. Fizyoterapiste Sor ---
-    fun activatePremium(plan: PremiumPlan) {
-        viewModelScope.launch {
-            val res = repository.activatePremium(
-                plan = plan,
-                fallbackDisplayName = userProfile.value?.displayName ?: initialDisplayName,
-                fallbackEmail = initialEmail
-            )
-            if (res.isSuccess) {
-                prefs.setPremiumCache(currentUserId, active = true, planName = plan.name)
-                _statusMessage.value = "${plan.labelTr} üyeliğiniz aktifleştirildi! Artık Uzm. Fizyoterapiste soru sorabilirsiniz."
-            } else {
-                _statusMessage.value = "Premium üyelik aktifleştirilemedi: ${res.exceptionOrNull()?.localizedMessage ?: "Bağlantı hatası"}"
-            }
-        }
+    // --- Premium Üyelik (Google Play Billing) ve Uzm. Fizyoterapiste Sor ---
+    fun warmUpBilling() {
+        billingManager.warmUpAndSync()
     }
 
-    fun cancelPremium() {
-        viewModelScope.launch {
-            val res = repository.cancelPremium()
-            if (res.isSuccess) {
-                prefs.setPremiumCache(currentUserId, active = false, planName = null)
-                _statusMessage.value = "Premium üyelik sonlandırıldı."
+    fun launchPremiumPurchase(activity: Activity?, plan: PremiumPlan) {
+        billingManager.launchPurchase(
+            activity = activity,
+            plan = plan,
+            firebaseUid = currentUserId
+        )
+    }
+
+    fun restorePremiumPurchases() {
+        billingManager.restorePurchases(userInitiated = true)
+    }
+
+    private suspend fun applyVerifiedPremiumPurchase(plan: PremiumPlan, restored: Boolean) {
+        val res = repository.activatePremium(
+            plan = plan,
+            fallbackDisplayName = userProfile.value?.displayName ?: initialDisplayName,
+            fallbackEmail = initialEmail
+        )
+        if (res.isSuccess) {
+            prefs.setPremiumCache(currentUserId, active = true, planName = plan.name)
+            _statusMessage.value = if (restored) {
+                "Google Play Premium üyeliğiniz geri yüklendi! (${plan.labelTr})"
             } else {
-                _statusMessage.value = "Üyelik güncellenemedi."
+                "${plan.labelTr} üyeliğiniz aktifleştirildi! Artık reklamsız deneyimle Uzm. Fizyoterapiste soru sorabilirsiniz."
             }
+        } else {
+            _statusMessage.value =
+                "Satın alma doğrulandı ancak Firebase kaydı güncellenemedi: ${res.exceptionOrNull()?.localizedMessage ?: "Bağlantı hatası"}. Lütfen 'Satın Alımları Geri Yükle'ye dokunun."
         }
     }
 

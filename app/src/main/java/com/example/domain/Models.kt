@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.PropertyName
 import java.util.concurrent.TimeUnit
 
 enum class RelationRole(val labelTr: String) {
@@ -232,11 +233,17 @@ data class UserProfile(
     val relationRole: String = RelationRole.ANNE.name,
     val photoUrl: String? = null,
     val premiumActive: Boolean = false,
+    @get:PropertyName("isPremium")
+    @field:PropertyName("isPremium")
+    val isPremium: Boolean = false,
     val premiumPlan: String? = null,
     val premiumActivatedAtMillis: Long = 0L,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
-)
+) {
+    val hasActivePremium: Boolean
+        get() = premiumActive || isPremium
+}
 
 @Keep
 @IgnoreExtraProperties

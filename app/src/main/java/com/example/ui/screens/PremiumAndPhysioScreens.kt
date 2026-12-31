@@ -25,11 +25,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.billing.PlayBillingManager
 import com.example.data.local.PhysioQuestionEntity
 import com.example.domain.*
 import com.example.ui.components.EmptyStateCard
@@ -41,39 +43,17 @@ fun PremiumMembershipScreen(
     isPremium: Boolean,
     activePlan: PremiumPlan?,
     activatedAtMillis: Long,
+    billingBusy: Boolean,
+    formattedPrices: Map<String, String>,
     onBack: () -> Unit,
-    onActivatePlan: (PremiumPlan) -> Unit,
-    onCancelPremium: () -> Unit,
+    onPurchasePlan: (PremiumPlan) -> Unit,
+    onRestorePurchases: () -> Unit,
     onOpenPhysioAsk: () -> Unit
 ) {
     var selectedPlan by remember(activePlan) {
-        mutableStateOf(activePlan ?: PremiumPlan.YEARLY)
+        mutableStateOf(activePlan ?: PremiumPlan.MONTHLY)
     }
-    var showCancelConfirm by remember { mutableStateOf(false) }
-
-    if (showCancelConfirm) {
-        AlertDialog(
-            onDismissRequest = { showCancelConfirm = false },
-            title = { Text("Premium Üyeliği Sonlandır") },
-            text = {
-                Text("Premium üyeliği sonlandırdığınızda Uzm. Fizyoterapiste Sor modülünden yeni soru gönderme erişimi kapanacaktır. Onaylıyor musunuz?")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCancelPremium()
-                        showCancelConfirm = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Üyeliği Sonlandır")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCancelConfirm = false }) { Text("Vazgeç") }
-            }
-        )
-    }
+    val uriHandler = LocalUriHandler.current
 
     val layoutDirection = LocalLayoutDirection.current
 
@@ -223,6 +203,8 @@ fun PremiumMembershipScreen(
             items(PremiumPlan.entries) { plan ->
                 val isSelected = selectedPlan == plan
                 val isCurrentActive = isPremium && activePlan == plan
+                val productId = PlayBillingManager.productIdForPlan(plan)
+                val displayPrice = formattedPrices[productId] ?: plan.priceLabelTr
                 ElevatedCard(
                     onClick = { selectedPlan = plan },
                     shape = RoundedCornerShape(20.dp),
@@ -290,7 +272,7 @@ fun PremiumMembershipScreen(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = plan.priceLabelTr,
+                                text = displayPrice,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -306,36 +288,69 @@ fun PremiumMembershipScreen(
             }
 
             item {
+                val selectedProductId = PlayBillingManager.productIdForPlan(selectedPlan)
+                val selectedPrice = formattedPrices[selectedProductId] ?: selectedPlan.priceLabelTr
                 if (!isPremium || activePlan != selectedPlan) {
                     Button(
-                        onClick = { onActivatePlan(selectedPlan) },
+                        onClick = { onPurchasePlan(selectedPlan) },
+                        enabled = !billingBusy,
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .testTag("activate_premium_button")
                     ) {
-                        Icon(Icons.Rounded.WorkspacePremium, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (isPremium) {
-                                "${selectedPlan.labelTr} Planına Geç (${selectedPlan.priceLabelTr})"
-                            } else {
-                                "Premium Satın Al (${selectedPlan.priceLabelTr} ${selectedPlan.periodLabelTr})"
-                            }
-                        )
+                        if (billingBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Google Play Bağlanıyor...")
+                        } else {
+                            Icon(Icons.Rounded.WorkspacePremium, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (isPremium) {
+                                    "${selectedPlan.labelTr} Planına Geç ($selectedPrice)"
+                                } else {
+                                    "Premium Al ($selectedPrice ${selectedPlan.periodLabelTr})"
+                                }
+                            )
+                        }
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onRestorePurchases,
+                    enabled = !billingBusy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("restore_purchases_button")
+                ) {
+                    Icon(Icons.Rounded.Restore, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Satın Alımları Geri Yükle")
                 }
                 if (isPremium) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { showCancelConfirm = true },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        onClick = {
+                            runCatching {
+                                uriHandler.openUri(
+                                    "https://play.google.com/store/account/subscriptions?sku=${PlayBillingManager.PRODUCT_ID_MONTHLY}&package=com.minikadimlar.bebekgelisimi"
+                                )
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
-                            .testTag("cancel_premium_button")
+                            .testTag("manage_subscription_button")
                     ) {
-                        Text("Premium Üyeliği İptal Et")
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Google Play Aboneliklerini Yönet")
                     }
                 }
             }

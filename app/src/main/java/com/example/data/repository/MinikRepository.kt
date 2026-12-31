@@ -104,6 +104,7 @@ class MinikRepository(
                     "email" to safeEmail,
                     "relationRole" to relationRole.name,
                     "premiumActive" to isAdmin,
+                    "isPremium" to isAdmin,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -128,8 +129,9 @@ class MinikRepository(
                     "relationRole" to resolvedRole,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-                if (isAdmin && existing.getBoolean("premiumActive") != true) {
+                if (isAdmin && (existing.getBoolean("premiumActive") != true || existing.getBoolean("isPremium") != true)) {
                     updateMap["premiumActive"] = true
+                    updateMap["isPremium"] = true
                     updateMap["premiumPlan"] = existing.getString("premiumPlan") ?: PremiumPlan.YEARLY.name
                     updateMap["premiumActivatedAtMillis"] =
                         existing.getLong("premiumActivatedAtMillis")?.takeIf { it > 0L } ?: System.currentTimeMillis()
@@ -165,6 +167,7 @@ class MinikRepository(
                     "email" to fallbackEmail.trim().take(120),
                     "relationRole" to RelationRole.ANNE.name,
                     "premiumActive" to true,
+                    "isPremium" to true,
                     "premiumPlan" to plan.name,
                     "premiumActivatedAtMillis" to nowMillis,
                     "createdAt" to FieldValue.serverTimestamp(),
@@ -175,6 +178,7 @@ class MinikRepository(
                 docRef.update(
                     mapOf(
                         "premiumActive" to true,
+                        "isPremium" to true,
                         "premiumPlan" to plan.name,
                         "premiumActivatedAtMillis" to nowMillis,
                         "updatedAt" to FieldValue.serverTimestamp()
@@ -199,6 +203,7 @@ class MinikRepository(
             docRef.update(
                 mapOf(
                     "premiumActive" to false,
+                    "isPremium" to false,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()

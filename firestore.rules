@@ -58,6 +58,7 @@ service cloud.firestore {
              data.relationRole in ['ANNE', 'BABA', 'BAKICI', 'DIGER'] &&
              (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
              (!('premiumActive' in data) || data.premiumActive is bool) &&
+             (!('isPremium' in data) || data.isPremium is bool) &&
              (!('premiumPlan' in data) || data.premiumPlan in ['MONTHLY', 'YEARLY']) &&
              (!('premiumActivatedAtMillis' in data) || (data.premiumActivatedAtMillis is int && data.premiumActivatedAtMillis >= 0));
     }
@@ -88,8 +89,10 @@ service cloud.firestore {
 
     function isPremiumUser(userId) {
       return isPhysioAdmin() || (
-        exists(/databases/$(database)/documents/users/$(userId)) &&
-        get(/databases/$(database)/documents/users/$(userId)).data.get('premiumActive', false) == true
+        exists(/databases/$(database)/documents/users/$(userId)) && (
+          get(/databases/$(database)/documents/users/$(userId)).data.get('premiumActive', false) == true ||
+          get(/databases/$(database)/documents/users/$(userId)).data.get('isPremium', false) == true
+        )
       );
     }
 
@@ -292,7 +295,7 @@ service cloud.firestore {
                        request.auth.uid == userId &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'displayName', 'email', 'relationRole', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'relationRole', 'photoUrl', 'premiumActive', 'premiumPlan', 'premiumActivatedAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'relationRole', 'photoUrl', 'premiumActive', 'isPremium', 'premiumPlan', 'premiumActivatedAtMillis', 'createdAt', 'updatedAt']) &&
                        isValidTimestamps(incoming()) &&
                        isValidUserProfile(incoming());
       allow update: if isSignedIn() &&
@@ -303,7 +306,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp &&
                        incoming().updatedAt <= request.time &&
                        isValidUserProfile(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'relationRole', 'photoUrl', 'premiumActive', 'premiumPlan', 'premiumActivatedAtMillis', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'relationRole', 'photoUrl', 'premiumActive', 'isPremium', 'premiumPlan', 'premiumActivatedAtMillis', 'updatedAt']);
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
 
       match /physio_questions/{questionId} {

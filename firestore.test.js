@@ -367,6 +367,7 @@ test("Premium membership gates physio_questions creation and isolates user Q&A",
       email: "elif@example.com",
       relationRole: "ANNE",
       premiumActive: false,
+      isPremium: false,
       createdAt: now,
       updatedAt: now,
     })
@@ -388,11 +389,12 @@ test("Premium membership gates physio_questions creation and isolates user Q&A",
     })
   );
 
-  // Activate Premium on Anne's user profile
+  // Activate Premium on Anne's user profile (isPremium + premiumActive)
   await assertSucceeds(
     anneDb.collection("users").doc(ANNE_UID).update({
       premiumActive: true,
-      premiumPlan: "YEARLY",
+      isPremium: true,
+      premiumPlan: "MONTHLY",
       premiumActivatedAtMillis: Date.now(),
       updatedAt: pastDate(1000),
     })
@@ -461,7 +463,8 @@ test("Admin (tvmutfakankara@gmail.com) can view all questions, submit questions,
       displayName: "Elif Yılmaz",
       email: "elif@example.com",
       relationRole: "ANNE",
-      premiumActive: true,
+      premiumActive: false,
+      isPremium: true,
       premiumPlan: "MONTHLY",
       premiumActivatedAtMillis: Date.now(),
       createdAt: now,

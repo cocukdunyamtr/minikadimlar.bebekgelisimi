@@ -88,6 +88,11 @@
 -dontwarn com.google.android.ump.**
 -dontwarn org.apache.http.**
 
-# 12. Harici kütüphanelerin opsiyonel JVM/SLF4J uyarılarını bastır
+# 12. Google Play Billing Library
+-keep class com.android.billingclient.api.** { *; }
+-dontwarn com.android.billingclient.**
+-dontwarn com.google.android.apps.play.billingtestcompanion.**
+
+# 13. Harici kütüphanelerin opsiyonel JVM/SLF4J uyarılarını bastır
 -dontwarn java.lang.invoke.StringConcatFactory
 -dontwarn org.slf4j.**
