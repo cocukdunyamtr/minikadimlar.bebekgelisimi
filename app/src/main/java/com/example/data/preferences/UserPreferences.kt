@@ -125,6 +125,16 @@ class UserPreferences(private val context: Context) {
         }
     }
 
+    suspend fun incrementSavedActionCount(uid: String): Int {
+        val key = intPreferencesKey("saved_action_count_$uid")
+        var updatedCount = 0
+        context.dataStore.edit { prefs ->
+            updatedCount = (prefs[key] ?: 0) + 1
+            prefs[key] = updatedCount
+        }
+        return updatedCount
+    }
+
     suspend fun getNotifiedAdminQuestionIds(uid: String): Set<String> {
         val key = stringSetPreferencesKey("notified_admin_questions_$uid")
         return context.dataStore.data.first()[key].orEmpty()
@@ -168,6 +178,7 @@ class UserPreferences(private val context: Context) {
             prefs.remove(intPreferencesKey("leap_hour_$uid"))
             prefs.remove(intPreferencesKey("leap_minute_$uid"))
             prefs.remove(stringSetPreferencesKey("leap_alarm_codes_$uid"))
+            prefs.remove(intPreferencesKey("saved_action_count_$uid"))
         }
     }
 }

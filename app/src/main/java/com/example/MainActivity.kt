@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.ads.AdMobManager
 import com.example.data.preferences.UserPreferences
 import com.example.data.repository.MinikRepository
 import com.example.domain.BabyProfile
@@ -57,6 +58,7 @@ import com.example.firebase.signOut
 import com.example.firebase.unwrapActivity
 import com.example.notifications.LeapNotificationScheduler
 import com.example.notifications.ReminderScheduler
+import com.example.ui.components.AdMobBannerBar
 import com.example.ui.components.OrbitClockMath
 import com.example.ui.screens.*
 import com.example.ui.theme.DayAuraLavender
@@ -410,11 +412,29 @@ private fun MinikAdimlarAppScaffold(
     val leapSettings by viewModel.leapSettings.collectAsStateWithLifecycle()
     val leapSnapshot by viewModel.leapCalendarSnapshot.collectAsStateWithLifecycle()
     val isPremium by viewModel.isPremium.collectAsStateWithLifecycle()
+    val isPremiumResolved by viewModel.isPremiumResolved.collectAsStateWithLifecycle()
+    val canRequestAds by AdMobManager.canRequestAds.collectAsStateWithLifecycle()
     val activePremiumPlan by viewModel.activePremiumPlan.collectAsStateWithLifecycle()
     val physioQuestions by viewModel.physioQuestions.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val isDeletingAccount by viewModel.isDeletingAccount.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+
+    LaunchedEffect(isPremiumResolved, activity) {
+        when (isPremiumResolved) {
+            false -> if (activity != null) {
+                AdMobManager.initializeAndRequestConsent(activity, isPremium = false)
+            }
+            true -> AdMobManager.clearLoadedAds()
+            null -> {}
+        }
+    }
+
+    LaunchedEffect(viewModel, activity) {
+        viewModel.interstitialTrigger.collect {
+            AdMobManager.showInterstitialIfReady(activity, viewModel.isPremium.value)
+        }
+    }
 
     LaunchedEffect(statusMessage) {
         val msg = statusMessage
@@ -530,11 +550,12 @@ private fun MinikAdimlarAppScaffold(
             }
     ) {
         val isWideScreen = maxWidth >= 840.dp
+        val showBottomBanner = (isPremiumResolved == false) && canRequestAds
 
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = {
-                val snackbarInsetsModifier = if (secondaryRoute == SecondaryRoute.NONE) {
+                val snackbarInsetsModifier = if (secondaryRoute == SecondaryRoute.NONE || showBottomBanner) {
                     Modifier
                 } else {
                     Modifier.windowInsetsPadding(
@@ -546,18 +567,38 @@ private fun MinikAdimlarAppScaffold(
                     modifier = snackbarInsetsModifier
                 )
             },
-            contentWindowInsets = if (secondaryRoute == SecondaryRoute.NONE) {
-                WindowInsets.safeDrawing
-            } else {
-                WindowInsets(0, 0, 0, 0)
+            contentWindowInsets = when {
+                secondaryRoute == SecondaryRoute.NONE -> WindowInsets.safeDrawing
+                showBottomBanner -> WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                else -> WindowInsets(0, 0, 0, 0)
             },
             bottomBar = {
-                if (!isWideScreen && secondaryRoute == SecondaryRoute.NONE) {
-                    FloatingOvalBottomBar(
-                        activeTab = activeTab,
-                        isDarkTheme = isDarkTheme,
-                        onSelectTab = onSelectPrimaryTab
-                    )
+                val showOvalBar = !isWideScreen && secondaryRoute == SecondaryRoute.NONE
+                if (showOvalBar || showBottomBanner) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (showOvalBar) {
+                            FloatingOvalBottomBar(
+                                activeTab = activeTab,
+                                isDarkTheme = isDarkTheme,
+                                hasBottomBannerBelow = showBottomBanner,
+                                onSelectTab = onSelectPrimaryTab
+                            )
+                        }
+                        if (showBottomBanner) {
+                            AdMobBannerBar(
+                                adUnitId = BuildConfig.ADMOB_BANNER_ID,
+                                canRequestAds = canRequestAds,
+                                isDarkTheme = isDarkTheme
+                            )
+                        }
+                    }
                 }
             }
         ) { innerPadding ->
@@ -930,6 +971,7 @@ private fun MinikAdimlarAppScaffold(
 private fun FloatingOvalBottomBar(
     activeTab: PrimaryTab,
     isDarkTheme: Boolean,
+    hasBottomBannerBelow: Boolean = false,
     onSelectTab: (PrimaryTab) -> Unit
 ) {
     val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDarkTheme) 0.55f else 0.90f)
@@ -942,10 +984,12 @@ private fun FloatingOvalBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-            )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (hasBottomBannerBelow) 6.dp else 10.dp,
+                bottom = if (hasBottomBannerBelow) 6.dp else 10.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         Surface(

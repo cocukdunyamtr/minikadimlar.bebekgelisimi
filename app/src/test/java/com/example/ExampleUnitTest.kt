@@ -534,6 +534,30 @@ class ExampleUnitTest {
         assertEquals(listOf("vac_bcg", "vac_dabt", "vac_kpa"), initialOrder)
         assertEquals(initialOrder, afterToggleOrder)
     }
+
+    @Test
+    fun `interstitial ad counter policy triggers every 6 saves and suppresses ads for premium users`() {
+        assertEquals(6, com.example.ads.InterstitialAdCounterPolicy.ACTIONS_PER_AD)
+
+        for (count in 0..18) {
+            val expectedFree = count > 0 && count % 6 == 0
+            assertEquals(
+                "Count $count için ücretsiz kullanıcı sonucu hatalı",
+                expectedFree,
+                com.example.ads.InterstitialAdCounterPolicy.shouldShowInterstitialOnSave(
+                    newSavedCount = count,
+                    isPremium = false
+                )
+            )
+            assertFalse(
+                "Count $count için Premium kullanıcıda reklam gösterilmemeli",
+                com.example.ads.InterstitialAdCounterPolicy.shouldShowInterstitialOnSave(
+                    newSavedCount = count,
+                    isPremium = true
+                )
+            )
+        }
+    }
 }
 
 

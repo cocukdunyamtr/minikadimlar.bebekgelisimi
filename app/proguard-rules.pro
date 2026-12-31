@@ -79,6 +79,13 @@
 -keep public class * extends android.content.BroadcastReceiver
 -keep public class * extends android.content.ContentProvider
 
-# 11. Harici kütüphanelerin opsiyonel JVM/SLF4J uyarılarını bastır
+# 11. Google AdMob & UMP (User Messaging Platform)
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.ump.** { *; }
+-dontwarn com.google.android.gms.ads.**
+-dontwarn com.google.android.ump.**
+-dontwarn org.apache.http.**
+
+# 12. Harici kütüphanelerin opsiyonel JVM/SLF4J uyarılarını bastır
 -dontwarn java.lang.invoke.StringConcatFactory
 -dontwarn org.slf4j.**

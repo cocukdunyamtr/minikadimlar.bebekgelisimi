@@ -6,6 +6,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ads.InterstitialAdCounterPolicy
 import com.example.data.local.*
 import com.example.data.preferences.UserPreferences
 import com.example.data.repository.MinikRepository
@@ -101,12 +102,23 @@ class MainViewModel(
 
     val isPhysioAdmin: Boolean = AdminConfig.isPhysioAdmin(initialEmail)
 
-    val isPremium: StateFlow<Boolean> = combine(
+    val isPremiumResolved: StateFlow<Boolean?> = combine(
         userProfile,
         prefs.observePremiumActive(currentUserId)
     ) { profile, cached ->
         isPhysioAdmin || (profile?.premiumActive ?: cached)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), isPhysioAdmin)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000L),
+        if (isPhysioAdmin) true else null
+    )
+
+    val isPremium: StateFlow<Boolean> = isPremiumResolved
+        .map { it == true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), isPhysioAdmin)
+
+    private val _interstitialTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val interstitialTrigger: SharedFlow<Unit> = _interstitialTrigger.asSharedFlow()
 
     val activePremiumPlan: StateFlow<PremiumPlan?> = combine(
         userProfile,
@@ -261,6 +273,16 @@ class MainViewModel(
         _statusMessage.value = msg
     }
 
+    private fun recordSavedActionForAd() {
+        if (isPremium.value) return
+        viewModelScope.launch {
+            val newCount = prefs.incrementSavedActionCount(currentUserId)
+            if (InterstitialAdCounterPolicy.shouldShowInterstitialOnSave(newCount, isPremium.value)) {
+                _interstitialTrigger.tryEmit(Unit)
+            }
+        }
+    }
+
     fun selectBaby(babyId: String) {
         viewModelScope.launch { prefs.setSelectedBabyId(babyId) }
     }
@@ -319,8 +341,12 @@ class MainViewModel(
                 relationRole = role,
                 photoUrl = initialPhotoUrl
             )
-            _statusMessage.value = if (res.isSuccess) "Ebeveyn profili güncellendi."
-            else "Profil güncellenemedi: ${res.exceptionOrNull()?.localizedMessage ?: "Hata"}"
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Ebeveyn profili güncellendi."
+            } else {
+                "Profil güncellenemedi: ${res.exceptionOrNull()?.localizedMessage ?: "Hata"}"
+            }
         }
     }
 
@@ -348,6 +374,7 @@ class MainViewModel(
             )
             res.onSuccess { baby ->
                 prefs.setSelectedBabyId(baby.id)
+                recordSavedActionForAd()
                 _statusMessage.value = "${baby.firstName} için profil, aşı takvimi ve gelişim hedefleri oluşturuldu."
             }.onFailure { err ->
                 _statusMessage.value = "Bebek profili oluşturulamadı: ${err.localizedMessage ?: "Hata"}"
@@ -358,8 +385,12 @@ class MainViewModel(
     fun updateBaby(baby: BabyProfile) {
         viewModelScope.launch {
             val res = repository.updateBaby(baby)
-            _statusMessage.value = if (res.isSuccess) "${baby.firstName} profili güncellendi."
-            else "Güncelleme başarısız: ${res.exceptionOrNull()?.localizedMessage ?: "Hata"}"
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "${baby.firstName} profili güncellendi."
+            } else {
+                "Güncelleme başarısız: ${res.exceptionOrNull()?.localizedMessage ?: "Hata"}"
+            }
         }
     }
 
@@ -428,8 +459,12 @@ class MainViewModel(
                 amountMl, formulaType, foodName, allergyReaction, reactionNotes,
                 System.currentTimeMillis(), notes
             )
-            _statusMessage.value = if (res.isSuccess) "Beslenme kaydı eklendi."
-            else "Kayıt eklenemedi."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Beslenme kaydı eklendi."
+            } else {
+                "Kayıt eklenemedi."
+            }
         }
     }
 
@@ -459,6 +494,7 @@ class MainViewModel(
                 FeedingType.SOLID -> last.foodName.ifBlank { "Ek gıda" }
             }
             _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
                 "Son beslenme tekrarlandı ($detail)."
             } else {
                 "Beslenme kaydı tekrarlanamadı."
@@ -484,7 +520,12 @@ class MainViewModel(
                 active = true,
                 notes = null
             )
-            _statusMessage.value = if (res.isSuccess) "Uyku sayacı başlatıldı." else "Uyku başlatılamadı."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Uyku sayacı başlatıldı."
+            } else {
+                "Uyku başlatılamadı."
+            }
         }
     }
 
@@ -494,14 +535,24 @@ class MainViewModel(
         val start = end - durationMinutes.coerceIn(1L, 1440L) * 60_000L
         viewModelScope.launch {
             val res = repository.startOrLogSleep(baby, sleepType, start, end, quality, active = false, notes = notes)
-            _statusMessage.value = if (res.isSuccess) "Uyku kaydı eklendi." else "Uyku kaydedilemedi."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Uyku kaydı eklendi."
+            } else {
+                "Uyku kaydedilemedi."
+            }
         }
     }
 
     fun finishActiveSleep(sleep: SleepEntity, quality: SleepQuality, notes: String?) {
         viewModelScope.launch {
             val res = repository.finishActiveSleep(sleep, quality, notes)
-            _statusMessage.value = if (res.isSuccess) "Uyanma kaydedildi." else "Güncellenemedi."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Uyanma kaydedildi."
+            } else {
+                "Güncellenemedi."
+            }
         }
     }
 
@@ -523,7 +574,12 @@ class MainViewModel(
                 baby, diaperType, stoolColor, stoolConsistency, rashObserved,
                 System.currentTimeMillis(), notes
             )
-            _statusMessage.value = if (res.isSuccess) "Bez değişimi kaydedildi." else "Kayıt eklenemedi."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Bez değişimi kaydedildi."
+            } else {
+                "Kayıt eklenemedi."
+            }
         }
     }
 
@@ -536,7 +592,12 @@ class MainViewModel(
         val baby = selectedBaby.value ?: return
         viewModelScope.launch {
             val res = repository.addGrowth(baby, weightKg, heightCm, headCm, System.currentTimeMillis(), notes)
-            _statusMessage.value = if (res.isSuccess) "Büyüme ölçümü kaydedildi." else "Ölçüm kaydedilemedi."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Büyüme ölçümü kaydedildi."
+            } else {
+                "Ölçüm kaydedilemedi."
+            }
         }
     }
 
@@ -550,7 +611,13 @@ class MainViewModel(
 
     fun toggleMilestone(milestone: MilestoneEntity) {
         val baby = selectedBaby.value ?: return
-        viewModelScope.launch { repository.toggleMilestone(baby, milestone) }
+        val willComplete = !milestone.completed
+        viewModelScope.launch {
+            val res = repository.toggleMilestone(baby, milestone)
+            if (res.isSuccess && willComplete) {
+                recordSavedActionForAd()
+            }
+        }
     }
 
     fun addHealthRecord(
@@ -570,12 +637,23 @@ class MainViewModel(
                 baby, recordType, title, subtitle, doseOrDetail, status,
                 scheduledMillis, doctorName, clinicName, notes
             )
-            _statusMessage.value = if (res.isSuccess) "Aşı kaydı eklendi." else "Aşı kaydı eklenemedi."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Aşı kaydı eklendi."
+            } else {
+                "Aşı kaydı eklenemedi."
+            }
         }
     }
 
     fun toggleHealthCompleted(health: HealthEntity) {
-        viewModelScope.launch { repository.toggleHealthCompleted(health) }
+        val willComplete = health.status != HealthStatus.COMPLETED.name
+        viewModelScope.launch {
+            val res = repository.toggleHealthCompleted(health)
+            if (res.isSuccess && willComplete) {
+                recordSavedActionForAd()
+            }
+        }
     }
 
     fun deleteHealth(id: String) {
@@ -587,7 +665,12 @@ class MainViewModel(
         val baby = selectedBaby.value ?: return
         viewModelScope.launch {
             val res = repository.addMemory(baby, title, tag, mediaType, mediaUri, note, System.currentTimeMillis())
-            _statusMessage.value = if (res.isSuccess) "Anı defterine eklendi." else "Anı kaydedilemedi."
+            _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
+                "Anı defterine eklendi."
+            } else {
+                "Anı kaydedilemedi."
+            }
         }
     }
 
@@ -621,6 +704,7 @@ class MainViewModel(
             )
             res.onSuccess { rem ->
                 ReminderScheduler.scheduleReminder(context, rem)
+                recordSavedActionForAd()
                 _statusMessage.value = "Hatırlatıcı kaydedildi (${"%02d:%02d".format(hourOfDay, minuteOfHour)})."
             }.onFailure {
                 _statusMessage.value = "Hatırlatıcı kaydedilemedi."
@@ -655,6 +739,7 @@ class MainViewModel(
         viewModelScope.launch {
             val res = repository.addMovementRecord(baby, milestoneType, achievedDateMillis, parentNote)
             _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
                 "Gelişim kaydı eklendi: ${milestoneType.shortLabelTr}"
             } else {
                 "Gelişim kaydı eklenemedi."
@@ -671,6 +756,7 @@ class MainViewModel(
         viewModelScope.launch {
             val res = repository.updateMovementRecord(record, milestoneType, achievedDateMillis, parentNote)
             _statusMessage.value = if (res.isSuccess) {
+                recordSavedActionForAd()
                 "Gelişim kaydı güncellendi."
             } else {
                 "Gelişim kaydı güncellenemedi."
@@ -695,6 +781,9 @@ class MainViewModel(
         viewModelScope.launch {
             val res = repository.toggleMovementActivityCompleted(baby, game, dateKey, existingCompletion)
             res.onSuccess { nowCompleted ->
+                if (nowCompleted) {
+                    recordSavedActionForAd()
+                }
                 _statusMessage.value = if (nowCompleted) {
                     "\"${game.title}\" tamamlandı olarak işaretlendi!"
                 } else {
