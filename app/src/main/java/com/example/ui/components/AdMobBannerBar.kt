@@ -1,14 +1,19 @@
 package com.example.ui.components
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,11 +26,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.ads.AdMobManager
 import com.google.android.gms.ads.AdListener
-import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
+import kotlinx.coroutines.delay
 
 @Composable
 fun AdMobBannerBar(
@@ -38,24 +44,62 @@ fun AdMobBannerBar(
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var adRequestSent by remember(adUnitId) { mutableStateOf(false) }
+    var isLoaded by remember(adUnitId) { mutableStateOf(false) }
+    var isLoading by remember(adUnitId) { mutableStateOf(false) }
+    var retryAttempt by remember(adUnitId) { mutableIntStateOf(0) }
+    var reloadNonce by remember(adUnitId) { mutableIntStateOf(0) }
+    var lastHandledResumeNonce by remember(adUnitId) { mutableIntStateOf(0) }
 
     val adView = remember(context, adUnitId) {
         AdView(context).apply {
             setAdSize(AdSize.BANNER)
             this.adUnitId = adUnitId
             adListener = object : AdListener() {
+                override fun onAdLoaded() {
+                    isLoaded = true
+                    isLoading = false
+                    retryAttempt = 0
+                }
+
                 override fun onAdFailedToLoad(error: LoadAdError) {
-                    // Keep compact layout steady without throwing or retrying aggressively
+                    Log.w("AdMobBannerBar", "Banner ad failed to load (${error.code}): ${error.message}")
+                    isLoaded = false
+                    isLoading = false
+                    if (retryAttempt < 3) {
+                        retryAttempt += 1
+                    }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(adView, canRequestAds, reloadNonce, retryAttempt) {
+        if (!canRequestAds || isLoaded || isLoading) return@LaunchedEffect
+        val isResumeTrigger = reloadNonce != lastHandledResumeNonce
+        lastHandledResumeNonce = reloadNonce
+        if (!isResumeTrigger && retryAttempt > 0) {
+            val waitMs = when (retryAttempt) {
+                1 -> 4_000L
+                2 -> 12_000L
+                else -> 25_000L
+            }
+            delay(waitMs)
+        }
+        if (!isLoaded && !isLoading) {
+            isLoading = true
+            adView.loadAd(AdMobManager.buildAdRequest())
         }
     }
 
     DisposableEffect(lifecycleOwner, adView) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> adView.resume()
+                Lifecycle.Event.ON_RESUME -> {
+                    adView.resume()
+                    if (!isLoaded && !isLoading) {
+                        reloadNonce += 1
+                    }
+                }
                 Lifecycle.Event.ON_PAUSE -> adView.pause()
                 else -> {}
             }
@@ -76,21 +120,18 @@ fun AdMobBannerBar(
         tonalElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .testTag("admob_bottom_banner")
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 50.dp),
             contentAlignment = Alignment.Center
         ) {
             AndroidView(
                 factory = { adView },
-                update = { view ->
-                    if (!adRequestSent) {
-                        adRequestSent = true
-                        view.loadAd(AdRequest.Builder().build())
-                    }
-                }
+                modifier = Modifier.wrapContentSize()
             )
         }
     }

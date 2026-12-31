@@ -352,10 +352,13 @@ private fun MinikAdimlarAppScaffold(
     var showJoinFamilyDialog by remember { mutableStateOf(false) }
     var adminNotifPrompted by rememberSaveable(viewModel.currentUserId) { mutableStateOf(false) }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshLeapCalendarDay()
+                if (viewModel.isPremiumResolved.value == false && !AdMobManager.canRequestAds.value && activity != null) {
+                    AdMobManager.initializeAndRequestConsent(activity, isPremium = false)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

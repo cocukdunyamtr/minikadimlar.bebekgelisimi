@@ -102,8 +102,16 @@ class MainViewModel(
 
     val isPhysioAdmin: Boolean = AdminConfig.isPhysioAdmin(initialEmail)
 
-    val isPremiumResolved: StateFlow<Boolean?> = combine(
+    private val userProfileWithStartupFallback: Flow<UserProfile?> = merge(
         userProfile,
+        flow {
+            kotlinx.coroutines.delay(1500L)
+            emit(userProfile.value)
+        }
+    )
+
+    val isPremiumResolved: StateFlow<Boolean?> = combine(
+        userProfileWithStartupFallback,
         prefs.observePremiumActive(currentUserId)
     ) { profile, cached ->
         isPhysioAdmin || (profile?.premiumActive ?: cached)

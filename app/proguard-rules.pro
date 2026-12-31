@@ -81,8 +81,10 @@
 
 # 11. Google AdMob & UMP (User Messaging Platform)
 -keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.ads.mediation.** { *; }
 -keep class com.google.android.ump.** { *; }
 -dontwarn com.google.android.gms.ads.**
+-dontwarn com.google.ads.mediation.**
 -dontwarn com.google.android.ump.**
 -dontwarn org.apache.http.**
 
