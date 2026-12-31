@@ -16,7 +16,7 @@ android {
     applicationId = "com.minikadimlar.bebekgelisimi"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
+    versionCode = 10
     versionName = "2.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
